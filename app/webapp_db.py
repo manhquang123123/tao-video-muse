@@ -29,7 +29,7 @@ DEFAULTS = {
     "auto_retries": "2",            # số lần tự làm lại khi lỗi
     "paused": "0",                  # 1 = tạm dừng hàng đợi
     "gemini_api_key": "",
-    "gemini_model": "gemini-3.5-flash",
+    "gemini_model": "gemini-3.5-flash-lite",
     "gemini_agent_enabled": "0",
     "gemini_agent_interval_hours": "6",
     "gemini_agent_last_run": "0",
