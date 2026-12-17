@@ -20,7 +20,7 @@ import webapp_db as db
 
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-FALLBACK_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
+FALLBACK_MODELS = ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash")
 HTTP_TIMEOUT = (10, 45)     # (kết nối, chờ trả lời): treo thì đổi model
 SLOW_MEMORY = 600           # model vừa treo/quá tải thì xếp cuối chừng này giây
 MAX_STEPS = 30
