@@ -241,7 +241,7 @@ def _submit(item, account_id, account_label):
     s = db.get_all_settings()
     prompt = (item["prompt"] or "").strip() or s["default_prompt"].strip()
     opts = {"seconds": item["seconds"], "aspect": item["aspect"], "prompt": prompt,
-            "max_chars": int(s["max_chars"] or 20000), "use_thumb": s["use_thumb"] == "1"}
+            "max_chars": int(s["max_chars"] or 3000), "use_thumb": s["use_thumb"] == "1"}
     if s["yt_proxy"].strip():
         opts["proxy"] = s["yt_proxy"].strip()
     if account_id:
