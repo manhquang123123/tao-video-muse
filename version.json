@@ -1,11 +1,11 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "repo": "manhquang123123/tao-video-muse",
   "highlights": [
-    "Tự nhớ lượt tài khoản Muse (kể cả sau khi đóng tool), đánh dấu acc hết lượt/lỗi và tự chuyển acc khác.",
-    "Ô prompt lớn (10 dòng, tới 30000 ký tự) tự lưu; hiện rõ acc đang làm và nơi lưu video, nút Hiện trong thư mục.",
-    "Hiện trạng thái Muse trực tiếp (Connected / is working...) ở đầu trang và từng video; hiện thời gian đã chạy.",
-    "Transcript chỉ lấy phần đầu (mặc định 3000 ký tự) cho đỡ tốn token.",
-    "muse2api của tool dùng cổng trình duyệt và profile riêng."
+    "Sửa lỗi video kẹt 40% rồi báo quá lâu: Muse chỉ hiện ảnh bìa, tool tự bấm mở trình xem để lấy video thật.",
+    "Sửa lỗi gửi lặp một video lên Muse mỗi 6 giây khi CSDL cũ thiếu cột (tự thêm cột).",
+    "Hiện trạng thái Muse trực tiếp (Connected / is working...) ở đầu trang và từng video.",
+    "Tự nhớ lượt tài khoản Muse, đánh dấu acc lỗi/hết lượt và chuyển acc khác.",
+    "Ô prompt lớn tự lưu; transcript chỉ lấy phần đầu (3000 ký tự) cho đỡ tốn token."
   ]
 }
