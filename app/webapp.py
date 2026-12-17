@@ -17,6 +17,8 @@ import re
 import threading
 import webbrowser
 import urllib.parse
+
+import requests
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -25,6 +27,7 @@ import gemini_agent
 import muse2api_link
 import paths
 import telegram_notify
+import updater
 import videos
 import webapp_db as db
 
@@ -215,6 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             (r"/accounts", self._accounts),
             (r"/rotation", self._rotation),
             (r"/muse2api(?:/(start|addmuse|museretry))?", self._muse2api),
+            (r"/update(?:/(check|apply))?", self._update),
             (r"/telegram(?:/(test|detect))?", self._telegram),
             (r"/agent/messages", self._agent_messages),
             (r"/agent/chat", self._agent_chat),
@@ -389,6 +393,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._ok()
         raise ApiError("method không hỗ trợ", status=405)
 
+    def _update(self, method, action, query, data):
+        if action is None and method == "GET":
+            return self._ok(update=updater.status())
+        if action == "check" and method == "POST":
+            return self._ok(update=updater.check(force=True))
+        if action == "apply" and method == "POST":
+            try:
+                changed = updater.apply()
+            except (ValueError, OSError, requests.RequestException) as e:
+                raise ApiError(f"cập nhật lỗi: {e}")
+            if changed:
+                open(paths.data_path(".restarted"), "w").close()
+                updater.restart_soon(lambda: any(v["state"] == "making" for v in db.list_videos()))
+            return self._ok(changed=changed, restarting=bool(changed))
+        raise ApiError("method không hỗ trợ", status=405)
+
     def _agent_skills(self, method, query, data):
         if method != "GET":
             raise ApiError("method không hỗ trợ", status=405)
@@ -549,7 +569,13 @@ def main():
     threading.Thread(target=muse2api_link.ensure_running, daemon=True).start()
     videos.start()
     gemini_agent.start()
-    _open_browser(url)
+    threading.Thread(target=updater.auto_check_loop, args=(threading.Event(),), daemon=True,
+                     name="update-check").start()
+    restarted = paths.data_path(".restarted")
+    if os.path.exists(restarted):       # vừa tự cập nhật: tab cũ sẽ tự nạp lại
+        os.remove(restarted)
+    else:
+        _open_browser(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

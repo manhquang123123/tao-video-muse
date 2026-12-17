@@ -1,5 +1,6 @@
 {
   "version": "1.0.0",
+  "repo": "manhquang123123/tao-video-muse",
   "highlights": [
     "Dán link YouTube: lấy thumbnail làm ảnh tham chiếu + transcript, Muse viết cảnh rồi tạo video mới.",
     "Luân phiên tài khoản Muse theo thứ tự tự chọn, mỗi tài khoản làm 1 video một lúc.",

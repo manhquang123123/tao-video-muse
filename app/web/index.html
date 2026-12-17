@@ -29,7 +29,7 @@
   nav button.active { background: var(--accent-bg); color: var(--link); border-color: var(--accent-line); font-weight: 600; }
   main { padding: 14px 18px 40px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
-  h3 { margin: 0 0 10px; font-size: 15px; }
+  h3 { margin: 0 0 10px; font-size: 15px; color: var(--text); }
   button { cursor: pointer; border: 1px solid var(--border2); background: var(--card); color: var(--text); padding: 6px 12px; border-radius: 6px; font-size: 13px; }
   button.primary { background: #1877f2; color: #fff; border-color: #1877f2; }
   button.danger { color: var(--bad); }
@@ -72,8 +72,8 @@
   #view-muse > .card { padding: 6px 12px; margin-bottom: 8px; }
   #muse-box { flex: 1; min-height: 0; }
   #m2a { display: block; width: 100%; height: 100%; border: 0; background: #fff; border-radius: 10px; }
-  #ag-log { height: 46vh; min-height: 240px; overflow: auto; border: 1px solid var(--row); border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
-  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); align-self: flex-start; }
+  #ag-log { height: 62vh; min-height: 360px; overflow: auto; border: 1px solid var(--row); border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 92%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); align-self: flex-start; }
   .msg.user { background: var(--head); color: #fff; align-self: flex-end; }
   dialog { border: 0; background: var(--card); color: var(--text); border-radius: 10px; padding: 16px; width: min(1000px, 94vw); max-height: 90vh; overflow: auto; }
   dialog::backdrop { background: rgba(0,0,0,.55); }
@@ -102,6 +102,7 @@
 <header>
   <h1>🎬 Tạo video Muse</h1>
   <div id="worker-bar">
+    <button id="up-badge" hidden class="primary" title="Mở tab Cài đặt để cập nhật">⬆ Có bản mới</button>
     <span id="q-pill" class="pill">Hàng đợi: …</span>
     <button id="q-toggle"></button>
   </div>
@@ -228,6 +229,16 @@
     <div class="card">
       <h3>Giao diện</h3>
       <select id="s-theme"><option value="auto">Theo máy</option><option value="light">Sáng</option><option value="dark">Tối</option></select>
+    </div>
+    <div class="card">
+      <h3>Cập nhật tool</h3>
+      <p class="muted">Giữ nguyên dữ liệu của bạn (thư mục data). Bản cũ lưu ở data/backups.</p>
+      <div class="row">
+        <span id="up-info"></span>
+        <button id="up-check">Kiểm tra bản mới</button>
+        <button class="primary" id="up-apply" hidden>Cập nhật và mở lại</button>
+      </div>
+      <div id="up-detail" class="muted" style="margin-top:6px;white-space:pre-wrap"></div>
     </div>
     <div class="card">
       <h3>Mặc định khi tạo video</h3>
@@ -551,6 +562,7 @@ $("tg-save").onclick = () => api("PUT", "/telegram", {
 
 // ---------- Cài đặt ----------
 async function loadSettings() {
+  pollUpdate();
   await loadMake().catch(() => {});
   const s = (await api("GET", "/settings")).settings;
   $("s-seconds").value = s.default_seconds; $("s-aspect").value = s.default_aspect;
@@ -573,6 +585,31 @@ function applyTheme() {
 $("s-theme").value = localStorage.getItem("theme") || "auto";
 $("s-theme").onchange = () => { localStorage.setItem("theme", $("s-theme").value); applyTheme(); };
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+let _up = null;
+function showUpdate(u) {
+  _up = u;
+  $("up-badge").hidden = !u.available;
+  $("up-apply").hidden = !u.available;
+  $("up-info").textContent = `Bản ${u.version}` + (u.updated_at ? ` · cập nhật ${fmtTs(u.updated_at)}` : "")
+    + (u.available ? ` → có bản mới${u.remote_version ? " " + u.remote_version : ""} (${u.changed.length} file)` : (u.checked_at ? " · đang là bản mới nhất" : ""));
+  $("up-detail").textContent = u.error ? "Lỗi: " + u.error : (u.available ? (u.remote_notes || u.changed.slice(0, 8).join(", ")) : "");
+}
+$("up-badge").onclick = () => document.querySelector('[data-view=settings]').click();
+$("up-check").onclick = async () => {
+  $("up-info").textContent = "Đang hỏi GitHub…";
+  try { showUpdate((await api("POST", "/update/check")).update); } catch (e) { toast(e.message, true); }
+};
+$("up-apply").onclick = async () => {
+  if (!confirm(`Cập nhật ${_up.changed.length} file và mở lại tool? Việc đang chạy sẽ dừng vài giây. Dữ liệu của bạn được giữ nguyên.`)) return;
+  try {
+    await api("POST", "/update/apply");
+    $("up-info").textContent = "Đã cập nhật, đang mở lại… (cửa sổ đen sẽ tự chạy lại; nếu nó dừng thì mở lại bằng file .bat)";
+    const t = setInterval(async () => { try { await fetch("/api/update"); clearInterval(t); setTimeout(() => location.reload(), 1500); } catch (e) {} }, 2000);
+  } catch (e) { toast(e.message, true); }
+};
+async function pollUpdate() { try { showUpdate((await api("GET", "/update")).update); } catch (e) {} }
+setTimeout(pollUpdate, 1500); setInterval(pollUpdate, 600000);
 
 // ---------- Nhật ký ----------
 async function loadLogs() {
