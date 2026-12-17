@@ -1,11 +1,11 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "repo": "manhquang123123/tao-video-muse",
   "highlights": [
-    "Sửa lỗi video kẹt 40% rồi báo quá lâu: Muse chỉ hiện ảnh bìa, tool tự bấm mở trình xem để lấy video thật.",
-    "Sửa lỗi gửi lặp một video lên Muse mỗi 6 giây khi CSDL cũ thiếu cột (tự thêm cột).",
-    "Hiện trạng thái Muse trực tiếp (Connected / is working...) ở đầu trang và từng video.",
-    "Tự nhớ lượt tài khoản Muse, đánh dấu acc lỗi/hết lượt và chuyển acc khác.",
-    "Ô prompt lớn tự lưu; transcript chỉ lấy phần đầu (3000 ký tự) cho đỡ tốn token."
+    "Gemini agent nhận link kênh YouTube: tự lấy video mới nhất / phổ biến / ngẫu nhiên theo số lượng rồi thêm vào hàng đợi.",
+    "Cài đặt: số luồng song song (mặc định 3, 1–10), mỗi luồng 1 acc Muse khác nhau.",
+    "Thư viện gọn hơn: thẻ nhỏ, khung đúng tỉ lệ dọc không viền đen, nút Tải/Folder/Lại/Xoá, hiện link YouTube gốc; video không bị reset khi đang phát.",
+    "Nút Hiện trong thư mục mở đúng thư mục và chọn sẵn file; tuỳ chọn xoá video không hỏi lại.",
+    "Sửa lỗi gửi lặp video lên Muse và lỗi kẹt 40% (tự mở trình xem để lấy video thật)."
   ]
 }
