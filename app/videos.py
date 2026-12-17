@@ -12,8 +12,8 @@ Trạng thái:
 
 Luân phiên: người dùng chọn một danh sách tài khoản Muse (theo thứ tự). Mỗi
 tài khoản chỉ làm 1 video một lúc; video kế tiếp đi vào tài khoản rảnh tiếp theo
-trong vòng. Không chọn tài khoản nào thì để Muse tự chọn (auto_parallel video
-cùng lúc).
+trong vòng. Tổng số video chạy cùng lúc không quá `parallel` (mặc định 3, 1–10). Không có
+tài khoản nào thì để Muse tự chọn tài khoản.
 """
 
 import os
@@ -409,16 +409,17 @@ def _assign(waiting, making):
     blocked = blocked_ids()
     rotation = [(i, accounts[i]["label"]) for i in effective_rotation(accounts)]
     busy = {i["account_id"] for i in making if i["account_id"]}
-    auto_running = len([i for i in making if not i["account_id"]])
     try:
-        auto_max = max(1, int(s["auto_parallel"]))
+        slots = max(1, min(10, int(s["parallel"]))) - len(making)    # còn mấy luồng trống
     except ValueError:
-        auto_max = 1
+        slots = 3 - len(making)
     try:
         pos = int(s["rotation_next"]) % len(rotation) if rotation else 0
     except ValueError:
         pos = 0
     for item in waiting:
+        if slots <= 0:
+            break
         pin = item["account_id"] if item["pinned"] else ""
         if pin:
             if pin not in accounts or pin in blocked:
@@ -426,6 +427,7 @@ def _assign(waiting, making):
             elif pin not in busy:
                 _submit(item, pin, accounts[pin]["label"])
                 busy.add(pin)
+                slots -= 1
             continue
         if rotation:
             for k in range(len(rotation)):
@@ -433,15 +435,16 @@ def _assign(waiting, making):
                 if acc_id not in busy and acc_id not in blocked:
                     _submit(item, acc_id, label)
                     busy.add(acc_id)
+                    slots -= 1
                     pos = (pos + k + 1) % len(rotation)
                     db.set_settings({"rotation_next": str(pos)})
                     break
             else:
                 if all(i in blocked for i, _l in rotation):
                     db.update_video(item["id"], step="Mọi tài khoản trong vòng đang bị đánh dấu — chờ bạn bỏ đánh dấu")
-        elif auto_running < auto_max:
+        else:
             _submit(item, "", "")
-            auto_running += 1
+            slots -= 1
 
 
 def tick():

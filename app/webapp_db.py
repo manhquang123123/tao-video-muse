@@ -26,7 +26,7 @@ DEFAULTS = {
     "yt_proxy": "",                 # proxy lấy transcript (trống = chạy thẳng)
     "rotation": "",                 # id tài khoản Muse luân phiên, cách nhau dấu phẩy (trống = Muse tự chọn)
     "rotation_next": "0",           # vị trí tài khoản kế tiếp trong vòng luân phiên
-    "auto_parallel": "1",           # số video chạy cùng lúc khi Muse tự chọn tài khoản
+    "parallel": "3",                # số luồng: tối đa bấy nhiêu video (mỗi video 1 acc Muse khác nhau) chạy cùng lúc, 1–10
     "auto_retries": "2",            # số lần tự làm lại khi lỗi
     "paused": "0",                  # 1 = tạm dừng hàng đợi
     "gemini_api_key": "",

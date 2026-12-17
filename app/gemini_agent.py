@@ -198,7 +198,7 @@ SETTING_RULES = {
     "default_prompt": lambda v: len(v) <= 30000,
     "max_chars": lambda v: v.isdigit() and 500 <= int(v) <= 50000,
     "use_thumb": lambda v: v in ("0", "1"),
-    "auto_parallel": lambda v: v.isdigit() and 1 <= int(v) <= 5,
+    "parallel": lambda v: v.isdigit() and 1 <= int(v) <= 10,
     "auto_retries": lambda v: v.isdigit() and int(v) <= 5,
     "gemini_agent_enabled": lambda v: v in ("0", "1"),
     "gemini_agent_interval_hours": lambda v: bool(re.fullmatch(r"\d{1,3}(\.\d+)?", v)) and float(v) >= 0.5,

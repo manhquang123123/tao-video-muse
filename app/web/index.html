@@ -252,7 +252,7 @@
         <div><label>Thời lượng mặc định</label><select id="s-seconds"></select></div>
         <div><label>Tỉ lệ mặc định</label><select id="s-aspect"><option value="9:16">9:16 (dọc)</option><option value="16:9">16:9 (ngang)</option></select></div>
         <div><label>Chỉ lấy bao nhiêu ký tự ĐẦU của transcript (mặc định 3000, đỡ tốn token)</label><input id="s-chars" type="number" min="500" max="50000"></div>
-        <div><label>Số video chạy cùng lúc khi Muse tự chọn tài khoản (1–5)</label><input id="s-parallel" type="number" min="1" max="5"></div>
+        <div><label>Số luồng song song: tối đa bao nhiêu acc Muse làm video cùng lúc (1–10, mặc định 3)</label><input id="s-parallel" type="number" min="1" max="10"></div>
         <div><label>Số lần tự làm lại khi lỗi (0–5)</label><input id="s-retries" type="number" min="0" max="5"></div>
         <div><label>Proxy lấy transcript YouTube (tuỳ chọn)</label><input id="s-proxy" placeholder="host:port:user:pass"></div>
       </div>
@@ -639,12 +639,12 @@ async function loadSettings() {
   await loadMake().catch(() => {});
   const s = (await api("GET", "/settings")).settings;
   $("s-seconds").value = s.default_seconds; $("s-aspect").value = s.default_aspect;
-  $("s-chars").value = s.max_chars; $("s-parallel").value = s.auto_parallel; $("s-retries").value = s.auto_retries;
+  $("s-chars").value = s.max_chars; $("s-parallel").value = s.parallel; $("s-retries").value = s.auto_retries;
   $("s-proxy").value = s.yt_proxy; $("s-thumb").checked = s.use_thumb === "1"; $("s-confirmdel").checked = s.confirm_delete !== "0"; confirmDelete = s.confirm_delete !== "0";
 }
 $("s-save").onclick = async () => {
   try { await api("PUT", "/settings", { default_seconds: $("s-seconds").value, default_aspect: $("s-aspect").value,
-      max_chars: $("s-chars").value, auto_parallel: $("s-parallel").value, auto_retries: $("s-retries").value,
+      max_chars: $("s-chars").value, parallel: $("s-parallel").value, auto_retries: $("s-retries").value,
       yt_proxy: $("s-proxy").value, use_thumb: $("s-thumb").checked ? "1" : "0", confirm_delete: $("s-confirmdel").checked ? "1" : "0" });
     confirmDelete = $("s-confirmdel").checked;
     toast("Đã lưu cài đặt."); } catch (e) { toast(e.message, true); }

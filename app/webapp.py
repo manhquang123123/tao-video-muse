@@ -534,7 +534,7 @@ class Handler(BaseHTTPRequestHandler):
         if seconds and not (seconds.isdigit() and int(seconds) in videos.SECONDS_CHOICES):
             raise ApiError("thời lượng phải là " + ", ".join(map(str, videos.SECONDS_CHOICES)) + " giây")
         num("max_chars", 500, 50000, "số ký tự transcript")
-        num("auto_parallel", 1, 5, "số video chạy cùng lúc")
+        num("parallel", 1, 10, "số luồng chạy song song")
         num("auto_retries", 0, 5, "số lần tự làm lại")
         aspect = str(data.get("default_aspect") or "").strip()
         if aspect and aspect not in videos.ASPECTS:
