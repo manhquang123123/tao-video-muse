@@ -110,6 +110,34 @@ def account_state():
     return out
 
 
+def live_status():
+    """Muse đang làm gì ngay lúc này (hỏi muse2api): kết nối chưa, mấy acc, video nào đang tạo, tới đâu."""
+    st = muse2api_link.status()
+    out = {"connected": bool(st["running"] and st["key_ok"] and not st["other_copy"]), "accounts": st["accounts"],
+           "starting": st["starting"], "generating": [], "state": "disconnected"}
+    if not out["connected"]:
+        out["state"] = "starting" if st["starting"] else "disconnected"
+        return out
+    labels = {}
+    try:
+        labels = {a["id"]: a["label"] for a in muse_accounts()}
+    except (ValueError, requests.RequestException):
+        pass
+    try:
+        resp = _api("GET", "/admin/tasks", timeout=8)
+        tasks = resp.json().get("tasks", []) if resp.status_code == 200 else []
+    except (requests.RequestException, ValueError):
+        tasks = []
+    now = time.time()
+    for t in tasks:
+        if t.get("kind") == "video" and t.get("status") in ("processing", "queued", "pending", "running"):
+            out["generating"].append({"status": t.get("status"), "progress": t.get("progress") or 0,
+                                      "elapsed": int(now - (t.get("started_at") or t.get("created_at") or now)),
+                                      "account": labels.get(t.get("account"), "")})
+    out["state"] = "generating" if out["generating"] else "idle"
+    return out
+
+
 def blocked_ids():
     now = time.time()
     return {i for i, m in db.list_marks().items() if m["until_ts"] > now}

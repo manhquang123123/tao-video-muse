@@ -217,6 +217,7 @@ class Handler(BaseHTTPRequestHandler):
             (r"/videos/clear-done", self._videos_clear),
             (r"/videos/open-folder", self._open_folder),
             (r"/videos(?:/(\d+)(?:/(retry|reveal))?)?", self._videos),
+            (r"/muse-live", self._muse_live),
             (r"/accounts(?:/([\w\-]{1,80})/(unmark))?", self._accounts),
             (r"/rotation", self._rotation),
             (r"/muse2api(?:/(start|addmuse|museretry))?", self._muse2api),
@@ -281,6 +282,11 @@ class Handler(BaseHTTPRequestHandler):
             videos.delete(item)
             return self._ok()
         raise ApiError("method không hỗ trợ", status=405)
+
+    def _muse_live(self, method, query, data):
+        if method != "GET":
+            raise ApiError("method không hỗ trợ", status=405)
+        return self._ok(live=videos.live_status())
 
     def _open_folder(self, method, query, data):
         """Mở thư mục chứa video bằng trình quản lý file của máy (chỉ chạy trên máy này)."""

@@ -103,6 +103,7 @@
   <h1>🎬 Tạo video Muse</h1>
   <div id="worker-bar">
     <button id="up-badge" hidden class="primary" title="Mở tab Cài đặt để cập nhật">⬆ Có bản mới</button>
+    <span id="muse-pill" class="pill" style="cursor:pointer" title="Tình trạng kết nối Muse (bấm để mở tab Tài khoản Muse)">Muse: …</span>
     <span id="q-pill" class="pill">Hàng đợi: …</span>
     <button id="q-toggle"></button>
   </div>
@@ -648,6 +649,26 @@ $("up-apply").onclick = async () => {
 };
 async function pollUpdate() { try { showUpdate((await api("GET", "/update")).update); } catch (e) {} }
 setTimeout(pollUpdate, 1500); setInterval(pollUpdate, 600000);
+
+// ---------- Trạng thái Muse trực tiếp ----------
+async function pollMuse() {
+  const pill = $("muse-pill");
+  try {
+    const l = (await api("GET", "/muse-live")).live;
+    let text, cls = "pill";
+    if (l.state === "generating") {
+      const g = l.generating;
+      text = `🎬 Muse đang tạo ${g.length} video` + (g.length === 1 ? ` · ${g[0].account ? g[0].account + " · " : ""}${g[0].progress}% · ${Math.floor(g[0].elapsed / 60)} phút` : "");
+      cls += " run";
+    } else if (l.state === "idle") text = `🟢 Muse đã kết nối · ${l.accounts} acc · đang rảnh`;
+    else if (l.state === "starting") text = "🟡 Muse đang khởi động…";
+    else text = "🔴 Muse chưa kết nối";
+    pill.textContent = text; pill.className = cls;
+    pill.title = l.generating.map(g => `${g.account || "acc ?"}: ${g.status} ${g.progress}% (${Math.floor(g.elapsed / 60)} phút)`).join("\n") || "Bấm để mở tab Tài khoản Muse";
+  } catch (e) { pill.textContent = "🔴 Muse: không hỏi được"; pill.className = "pill"; }
+}
+$("muse-pill").onclick = () => showView("muse");
+pollMuse(); setInterval(pollMuse, 5000);
 
 // ---------- Nhật ký ----------
 async function loadLogs() {
