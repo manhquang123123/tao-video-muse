@@ -162,7 +162,7 @@ def add(links, seconds, aspect, prompt, account_id=""):
     ids = []
     for url, vid in parsed:
         ids.append(db.add_video(url=url, video_id=vid, seconds=seconds, aspect=aspect,
-                                prompt=(prompt or "").strip()[:2000], account_id=account_id or "",
+                                prompt=(prompt or "").strip()[:30000], account_id=account_id or "",
                                 pinned=1 if account_id else 0, step="Đang chờ tới lượt"))
     for i in ids:
         threading.Thread(target=_fetch_meta, args=(i,), daemon=True).start()

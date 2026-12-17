@@ -534,8 +534,8 @@ class Handler(BaseHTTPRequestHandler):
         for key in ("use_thumb", "paused"):
             if str(data.get(key) or "").strip() not in ("", "0", "1"):
                 raise ApiError(f"{key} chỉ nhận 0 hoặc 1")
-        if len(str(data.get("default_prompt") or "")) > 2000:
-            raise ApiError("yêu cầu thêm tối đa 2000 ký tự")
+        if len(str(data.get("default_prompt") or "")) > 30000:
+            raise ApiError("prompt tối đa 30000 ký tự")
         if len(str(data.get("yt_proxy") or "")) > 300:
             raise ApiError("proxy quá dài")
         own = set(db.DEFAULTS) - {"rotation", "rotation_next", "gemini_api_key", "gemini_model", "gemini_agent_enabled",

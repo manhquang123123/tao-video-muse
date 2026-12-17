@@ -195,7 +195,7 @@ def _pause(args):
 SETTING_RULES = {
     "default_seconds": lambda v: v.isdigit() and int(v) in videos.SECONDS_CHOICES,
     "default_aspect": lambda v: v in videos.ASPECTS,
-    "default_prompt": lambda v: len(v) <= 2000,
+    "default_prompt": lambda v: len(v) <= 30000,
     "max_chars": lambda v: v.isdigit() and 500 <= int(v) <= 20000,
     "use_thumb": lambda v: v in ("0", "1"),
     "auto_parallel": lambda v: v.isdigit() and 1 <= int(v) <= 5,
