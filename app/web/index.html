@@ -133,11 +133,9 @@
       <div class="row"><button class="primary" id="mk-add">+ Thêm vào hàng đợi</button><span id="mk-note" class="muted"></span></div>
     </div>
 
-    <div class="card">
-      <h3>Tài khoản Muse (tự luân phiên)</h3>
-      <p class="muted" style="margin-top:0">Tool tự chia đều video cho các acc đang bật, mỗi acc làm 1 video một lúc, nhớ lượt kể cả khi tắt mở lại. Acc tạo lỗi/hết lượt tuần sẽ bị đánh dấu, bỏ qua và video tự chuyển sang acc khác. Muốn Gemini điều phối (vd "chỉ dùng acc 1 và 3") thì nhắn ở tab 🤖 AI Agent; muốn loại hẳn 1 acc thì tắt nó ở tab 🎨 Tài khoản Muse.</p>
-      <div id="rot-list"></div>
-      <div id="rot-custom" class="row" style="margin-top:8px" hidden><span class="muted">Đang dùng danh sách riêng (do bạn hoặc Gemini đặt).</span><button id="rot-all">Dùng tất cả acc</button></div>
+    <div class="card row" style="justify-content:space-between">
+      <span id="rot-sum" class="muted">Đang tải tài khoản Muse…</span>
+      <span class="row"><button id="rot-all" hidden>Dùng tất cả acc</button><button data-go="muse">🎨 Xem tài khoản</button></span>
     </div>
 
     <div class="card">
@@ -169,6 +167,7 @@
       <label class="inline" style="margin:0"><input type="checkbox" id="am-hidden"> Ẩn cửa sổ Chrome</label>
       <span id="am-status" class="muted"></span>
     </div>
+    <details id="mk-box" class="card" hidden><summary id="mk-sum"></summary><div id="mk-rows" style="margin-top:8px"></div></details>
     <pre id="am-log" class="card" hidden style="white-space:pre-wrap;max-height:260px;overflow:auto"></pre>
     <div id="muse-box"></div>
   </section>
@@ -334,26 +333,20 @@ async function loadMake() {
   renderRotation(ac.error);
 }
 function renderRotation(err) {
-  const box = $("rot-list");
-  if (!_accounts.length) { box.innerHTML = `<span class="muted">${esc(err || "Chưa có tài khoản Muse — thêm ở tab 🎨 Tài khoản Muse.")}</span>`; return; }
-  $("rot-custom").hidden = !_rotation.length;
-  box.innerHTML = _accounts.map(a => {
-    const m = a.mark && a.mark.active ? a.mark : null;
-    const out = _rotation.length && !_rotation.includes(a.id);
-    return `<div class="rot-row">
-      <span>${esc(a.label)}</span>
-      ${a.id === _nextId && !m ? '<span class="badge ok" title="Video kế tiếp sẽ dùng tài khoản này">▶ lượt kế</span>' : ""}
-      <span class="muted" title="Số video xong trong 7 ngày qua">${a.uses_7d} video / 7 ngày</span>
-      ${!a.enabled ? '<span class="badge danger">tắt</span>' : a.ok === false ? `<span class="badge danger" title="${esc(a.note)}">lỗi</span>` : ""}
-      ${out ? '<span class="badge">ngoài vòng</span>' : ""}
-      ${m ? `<span class="badge danger" title="${esc(m.note)}">${m.kind === "limit" ? "⛔ hết lượt" : "⚠ lỗi"} · bỏ qua tới ${fmtTs(m.until_ts)}</span><button data-unmark="${esc(a.id)}">Bỏ đánh dấu</button>` : ""}</div>`;
-  }).join("");
-  box.querySelectorAll("[data-unmark]").forEach(b => b.onclick = async () => {
-    try { await api("POST", `/accounts/${b.dataset.unmark}/unmark`); await loadMake(); } catch (e) { toast(e.message, true); } });
+  if (!_accounts.length) { $("rot-sum").textContent = err || "Chưa có tài khoản Muse — thêm ở tab 🎨 Tài khoản Muse."; $("rot-all").hidden = true; return; }
+  const on = _accounts.filter(a => a.enabled && a.ok !== false);
+  const marked = _accounts.filter(a => a.mark && a.mark.active);
+  const nxt = _accounts.find(a => a.id === _nextId);
+  $("rot-sum").textContent = `${_accounts.length} acc Muse · ${on.length} đang bật · tự luân phiên`
+    + (_rotation.length ? ` (đang giới hạn ${_rotation.length} acc)` : "")
+    + (nxt ? ` · lượt kế: ${nxt.label}` : "")
+    + (marked.length ? ` · ⛔ ${marked.length} acc bị đánh dấu` : "");
+  $("rot-all").hidden = !_rotation.length;
 }
 $("rot-all").onclick = async () => {
   try { await api("PUT", "/rotation", { ids: [] }); await loadMake(); toast("Đã dùng tất cả acc."); } catch (e) { toast(e.message, true); }
 };
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showView(b.dataset.go));
 $("mk-add").onclick = async () => {
   try {
     const d = await api("POST", "/videos", { links: $("mk-links").value, seconds: +$("mk-seconds").value,
@@ -425,7 +418,19 @@ $("lib-clear").onclick = async () => {
 
 // ---------- Tài khoản Muse ----------
 let _museTried = false;
+async function loadMarked() {
+  const d = await api("GET", "/accounts");
+  const marked = d.accounts.filter(a => a.mark && a.mark.active);
+  $("mk-box").hidden = !marked.length;
+  $("mk-sum").textContent = `⛔ ${marked.length} acc đang bị đánh dấu (hết lượt tuần/lỗi) — tool tạm bỏ qua`;
+  $("mk-rows").innerHTML = marked.map(a => `<div class="rot-row"><span>${esc(a.label)}</span>
+    <span class="badge danger" title="${esc(a.mark.note)}">${a.mark.kind === "limit" ? "⛔ hết lượt" : "⚠ lỗi"} · bỏ qua tới ${fmtTs(a.mark.until_ts)}</span>
+    <span class="muted">${esc(a.mark.note)}</span><button data-unmark="${esc(a.id)}">Bỏ đánh dấu</button></div>`).join("");
+  $("mk-rows").querySelectorAll("[data-unmark]").forEach(b => b.onclick = async () => {
+    try { await api("POST", `/accounts/${b.dataset.unmark}/unmark`); loadMarked(); } catch (e) { toast(e.message, true); } });
+}
 async function loadMuse(reload) {
+  loadMarked().catch(() => {});
   let d = await api("GET", "/muse2api");
   if (d.muse2api.found && !d.muse2api.running && !_museTried) {
     _museTried = true;
