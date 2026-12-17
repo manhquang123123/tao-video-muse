@@ -135,7 +135,7 @@
 
     <div class="card">
       <h3>Luân phiên tài khoản Muse</h3>
-      <p class="muted" style="margin-top:0">Tick các tài khoản dùng để làm video, xếp theo thứ tự bằng ▲▼. Mỗi tài khoản làm 1 video một lúc; video kế tiếp đi sang tài khoản rảnh tiếp theo trong vòng. Không tick tài khoản nào thì Muse tự chọn.</p>
+      <p class="muted" style="margin-top:0">Tick các tài khoản dùng để làm video, xếp theo thứ tự bằng ▲▼. Mỗi tài khoản làm 1 video một lúc; video kế tiếp đi sang tài khoản tiếp theo trong vòng (tool nhớ lượt kể cả khi tắt mở lại). Tài khoản tạo lỗi/hết lượt tuần sẽ bị đánh dấu và bỏ qua, video tự chuyển sang tài khoản khác. Không tick tài khoản nào thì Muse tự chọn.</p>
       <div id="rot-list"></div>
       <div class="row" style="margin-top:10px"><button class="primary" id="rot-save">Lưu vòng luân phiên</button><span id="rot-note" class="muted"></span></div>
     </div>
@@ -312,7 +312,7 @@ function showView(view) {
 }
 
 // ---------- Tạo video ----------
-let _accounts = [], _rotation = [], _settings = null, _paused = false;
+let _nextId = "", _accounts = [], _rotation = [], _settings = null, _paused = false;
 const STATE = { waiting: ["Chờ", "wait"], making: ["Đang làm", ""], done: ["Xong", "ok"], error: ["Lỗi", "danger"] };
 
 async function loadMake() {
@@ -325,7 +325,7 @@ async function loadMake() {
     sel.value = keep || st.settings.default_seconds;
   }
   if (!$("mk-aspect").dataset.set) { $("mk-aspect").value = st.settings.default_aspect; $("mk-aspect").dataset.set = "1"; }
-  _accounts = ac.accounts; _rotation = ac.rotation.filter(id => _accounts.some(a => a.id === id));
+  _nextId = ac.next_id; _accounts = ac.accounts; _rotation = ac.rotation.filter(id => _accounts.some(a => a.id === id));
   const sel = $("mk-account"), keep = sel.value;
   sel.innerHTML = `<option value="">Luân phiên / Muse tự chọn</option>` +
     _accounts.filter(a => a.enabled).map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
@@ -338,12 +338,20 @@ function renderRotation(err) {
   if (!_accounts.length) { box.innerHTML = `<span class="muted">${esc(err || "Chưa có tài khoản Muse — thêm ở tab 🎨 Tài khoản Muse.")}</span>`; return; }
   const chosen = _rotation.map(id => _accounts.find(a => a.id === id)).filter(Boolean);
   const rest = _accounts.filter(a => !_rotation.includes(a.id));
-  const row = (a, idx) => `<div class="rot-row">
+  const row = (a, idx) => {
+    const m = a.mark && a.mark.active ? a.mark : null;
+    return `<div class="rot-row">
       <input type="checkbox" data-id="${esc(a.id)}" ${idx >= 0 ? "checked" : ""}>
       <span class="no">${idx >= 0 ? idx + 1 : ""}</span><span>${esc(a.label)}</span>
+      ${a.id === _nextId && !m ? '<span class="badge ok" title="Video kế tiếp sẽ dùng tài khoản này">▶ lượt kế</span>' : ""}
+      <span class="muted" title="Số video xong trong 7 ngày qua">${a.uses_7d} video / 7 ngày</span>
       ${!a.enabled ? '<span class="badge danger">tắt</span>' : a.ok === false ? `<span class="badge danger" title="${esc(a.note)}">lỗi</span>` : ""}
+      ${m ? `<span class="badge danger" title="${esc(m.note)}">${m.kind === "limit" ? "⛔ hết lượt" : "⚠ lỗi"} · bỏ qua tới ${fmtTs(m.until_ts)}</span><button data-unmark="${esc(a.id)}">Bỏ đánh dấu</button>` : ""}
       ${idx >= 0 ? `<button data-up="${esc(a.id)}" title="Lên">▲</button><button data-down="${esc(a.id)}" title="Xuống">▼</button>` : ""}</div>`;
+  };
   box.innerHTML = chosen.map((a, i) => row(a, i)).join("") + rest.map(a => row(a, -1)).join("");
+  box.querySelectorAll("[data-unmark]").forEach(b => b.onclick = async () => {
+    try { await api("POST", `/accounts/${b.dataset.unmark}/unmark`); await loadMake(); } catch (e) { toast(e.message, true); } });
   box.querySelectorAll("input[type=checkbox]").forEach(c => c.onchange = () => {
     _rotation = _rotation.filter(x => x !== c.dataset.id);
     if (c.checked) _rotation.push(c.dataset.id);

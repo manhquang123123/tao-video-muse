@@ -87,6 +87,53 @@ def muse_accounts():
     return out
 
 
+QUOTA_RE = re.compile(r"limit|quota|credit|exceed|too many|429|usage|hết lượt|hết lần|giới hạn|không đủ|insufficient|"
+                      r"maximum|reached|used up", re.I)
+LIMIT_HOURS = 7 * 24        # hết lượt tuần: bỏ qua tài khoản này 7 ngày (bấm "Bỏ đánh dấu" để dùng lại sớm)
+ERROR_HOURS = 0.5           # lỗi khác: nghỉ 30 phút rồi thử lại
+
+
+def account_state():
+    """Mỗi tài khoản: đánh dấu còn hiệu lực + số video 7 ngày qua + ai đến lượt kế tiếp."""
+    marks, uses = db.list_marks(), db.uses_since(7)
+    now = time.time()
+    rot = rotation_ids()
+    out = []
+    for a in muse_accounts():
+        m = marks.get(a["id"])
+        active = bool(m and m["until_ts"] > now)
+        out.append({**a, "uses_7d": uses.get(a["id"], 0),
+                    "mark": ({"kind": m["kind"], "note": m["note"], "marked_at": m["marked_at"],
+                              "until_ts": m["until_ts"], "active": active} if m else None)})
+    return out
+
+
+def blocked_ids():
+    now = time.time()
+    return {i for i, m in db.list_marks().items() if m["until_ts"] > now}
+
+
+def next_account_id():
+    """Tài khoản sẽ nhận video kế tiếp theo vòng (bỏ qua tắt/lỗi/đã đánh dấu), để hiện trên giao diện."""
+    try:
+        accounts = {a["id"]: a for a in muse_accounts() if a["enabled"] and a["ok"] is not False}
+    except (ValueError, requests.RequestException):
+        return ""
+    blocked = blocked_ids()
+    rot = [i for i in rotation_ids() if i in accounts and i not in blocked]
+    if not rot:
+        return ""
+    allrot = [i for i in rotation_ids() if i in accounts]
+    try:
+        pos = int(db.get_all_settings()["rotation_next"]) % len(allrot)
+    except (ValueError, ZeroDivisionError):
+        pos = 0
+    for k in range(len(allrot)):
+        if allrot[(pos + k) % len(allrot)] in rot:
+            return allrot[(pos + k) % len(allrot)]
+    return ""
+
+
 def rotation_ids():
     s = db.get_all_settings()["rotation"]
     return [x for x in (p.strip() for p in s.split(",")) if x]
@@ -235,18 +282,30 @@ def _finish(item, job):
     if db.get_video(item["id"]) is None:        # bị xoá trong lúc tải
         return _drop_file(name)
     db.update_video(item["id"], state="done", file=name, step="Xong", progress=100, error="")
+    if item["account_id"]:
+        db.add_use(item["account_id"])
     db.add_log("info", f"Video #{item['id']} đã xong.")
 
 
 MAX_AUTO_RETRIES_CAP = 5
 
 
-def _fail(item, err_text):
-    """Lỗi thoáng qua của muse2api khá hay gặp: tự gửi lại job mới vài lần rồi mới báo lỗi."""
+def _fail(item, err_text, mark=True):
+    """Lỗi: đánh dấu tài khoản đã làm (nếu có), rồi tự gửi lại bằng tài khoản khác vài lần trước khi báo lỗi."""
     try:
         limit = min(MAX_AUTO_RETRIES_CAP, max(0, int(db.get_all_settings()["auto_retries"])))
     except ValueError:
         limit = 2
+    acc = item["account_id"]
+    if acc and mark:
+        quota = bool(QUOTA_RE.search(err_text or ""))
+        db.mark_account(acc, "limit" if quota else "error", f"video #{item['id']}: {err_text[:200]}",
+                        LIMIT_HOURS if quota else ERROR_HOURS)
+        label = item["account_label"] or acc
+        db.add_log("warn", f"Tài khoản {label} bị đánh dấu "
+                   + ("HẾT LƯỢT (nghỉ 7 ngày)" if quota else "LỖI (nghỉ 30 phút)") + f": {err_text[:200]}")
+        if not item["pinned"]:
+            limit = max(limit, len(rotation_ids()))     # đủ lượt thử hết các tài khoản trong vòng
     tries = item["auto_retries"] or 0
     _drop_job(item["job_id"])
     if tries < limit:
@@ -271,7 +330,7 @@ def _poll_making(making):
         job = jobs.get(item["job_id"])
         try:
             if job is None:
-                _fail(item, "Không còn thấy việc này trong muse2api")
+                _fail(item, "Không còn thấy việc này trong muse2api", mark=False)
             elif job["status"] == "failed":
                 _fail(item, f"Muse làm lỗi — {job.get('error') or 'không rõ lý do'}")
             elif job["status"] == "completed":
@@ -291,6 +350,7 @@ def _assign(waiting, making):
         accounts = {a["id"]: a for a in muse_accounts() if a["enabled"] and a["ok"] is not False}
     except (ValueError, requests.RequestException):
         accounts = {}
+    blocked = blocked_ids()
     rotation = [(i, accounts[i]["label"]) for i in rotation_ids() if i in accounts]
     busy = {i["account_id"] for i in making if i["account_id"]}
     auto_running = len([i for i in making if not i["account_id"]])
@@ -305,8 +365,8 @@ def _assign(waiting, making):
     for item in waiting:
         pin = item["account_id"] if item["pinned"] else ""
         if pin:
-            if pin not in accounts:
-                db.update_video(item["id"], step="Tài khoản đã chọn đang tắt/lỗi — chờ")
+            if pin not in accounts or pin in blocked:
+                db.update_video(item["id"], step="Tài khoản đã chọn đang tắt/bị đánh dấu — chờ")
             elif pin not in busy:
                 _submit(item, pin, accounts[pin]["label"])
                 busy.add(pin)
@@ -314,12 +374,15 @@ def _assign(waiting, making):
         if rotation:
             for k in range(len(rotation)):
                 acc_id, label = rotation[(pos + k) % len(rotation)]
-                if acc_id not in busy:
+                if acc_id not in busy and acc_id not in blocked:
                     _submit(item, acc_id, label)
                     busy.add(acc_id)
                     pos = (pos + k + 1) % len(rotation)
                     db.set_settings({"rotation_next": str(pos)})
                     break
+            else:
+                if all(i in blocked for i, _l in rotation):
+                    db.update_video(item["id"], step="Mọi tài khoản trong vòng đang bị đánh dấu — chờ bạn bỏ đánh dấu")
         elif auto_running < auto_max:
             _submit(item, "", "")
             auto_running += 1

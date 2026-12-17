@@ -215,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
         routes = (
             (r"/videos/clear-done", self._videos_clear),
             (r"/videos(?:/(\d+)(?:/(retry))?)?", self._videos),
-            (r"/accounts", self._accounts),
+            (r"/accounts(?:/([\w\-]{1,80})/(unmark))?", self._accounts),
             (r"/rotation", self._rotation),
             (r"/muse2api(?:/(start|addmuse|museretry))?", self._muse2api),
             (r"/update(?:/(check|apply))?", self._update),
@@ -276,15 +276,19 @@ class Handler(BaseHTTPRequestHandler):
                 n += 1
         return self._ok(removed=n)
 
-    def _accounts(self, method, query, data):
-        if method != "GET":
+    def _accounts(self, method, acc_id, action, query, data):
+        if action == "unmark" and method == "POST":
+            db.clear_mark(acc_id)
+            videos.wake()
+            return self._ok()
+        if method != "GET" or action:
             raise ApiError("method không hỗ trợ", status=405)
         err = muse2api_link.ensure_running(wait=0)
         try:
-            accounts = videos.muse_accounts()
+            accounts = videos.account_state()
         except Exception as e:  # noqa: BLE001 - muse2api chưa chạy
-            return self._ok(accounts=[], rotation=videos.rotation_ids(), error=err or str(e))
-        return self._ok(accounts=accounts, rotation=videos.rotation_ids(), error="")
+            return self._ok(accounts=[], rotation=videos.rotation_ids(), next_id="", error=err or str(e))
+        return self._ok(accounts=accounts, rotation=videos.rotation_ids(), next_id=videos.next_account_id(), error="")
 
     def _rotation(self, method, query, data):
         if method != "PUT":

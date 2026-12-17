@@ -64,6 +64,18 @@ def init_db():
         " key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')")
     run("CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY,"
         " ts INTEGER NOT NULL, level TEXT NOT NULL, msg TEXT NOT NULL)")
+    # Đánh dấu tài khoản Muse không tạo được video (hết lượt tuần, lỗi...). Còn hiệu lực tới until_ts.
+    run("""CREATE TABLE IF NOT EXISTS account_marks (
+        account_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        marked_at INTEGER NOT NULL,
+        until_ts INTEGER NOT NULL)""")
+    # Mỗi video xong ghi 1 dòng: để biết tài khoản nào đã làm bao nhiêu video trong 7 ngày.
+    run("""CREATE TABLE IF NOT EXISTS account_uses (
+        id INTEGER PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        ts INTEGER NOT NULL)""")
     run("""CREATE TABLE IF NOT EXISTS videos (
         id INTEGER PRIMARY KEY,
         url TEXT NOT NULL,
@@ -146,6 +158,36 @@ def update_video(video_id, **fields):
 
 def delete_video(video_id):
     run("DELETE FROM videos WHERE id = ?", (int(video_id),))
+
+
+# ---------------- Tài khoản Muse: đánh dấu + số lần dùng ----------------
+
+def mark_account(account_id, kind, note, hours):
+    now = int(time.time())
+    run("INSERT INTO account_marks (account_id, kind, note, marked_at, until_ts) VALUES (?,?,?,?,?)"
+        " ON CONFLICT(account_id) DO UPDATE SET kind=excluded.kind, note=excluded.note,"
+        " marked_at=excluded.marked_at, until_ts=excluded.until_ts",
+        (account_id, kind, (note or "")[:300], now, now + int(hours * 3600)))
+
+
+def clear_mark(account_id):
+    run("DELETE FROM account_marks WHERE account_id = ?", (account_id,))
+
+
+def list_marks():
+    """Mọi đánh dấu (kể cả đã hết hạn, để người dùng còn thấy), khoá theo account_id."""
+    return {r["account_id"]: r for r in run("SELECT * FROM account_marks", fetch=True)}
+
+
+def add_use(account_id):
+    run("INSERT INTO account_uses (account_id, ts) VALUES (?,?)", (account_id, int(time.time())))
+    run("DELETE FROM account_uses WHERE ts < ?", (int(time.time()) - 60 * 86400,))
+
+
+def uses_since(days=7):
+    rows = run("SELECT account_id, COUNT(*) AS n FROM account_uses WHERE ts >= ? GROUP BY account_id",
+               (int(time.time()) - days * 86400,), fetch=True)
+    return {r["account_id"]: r["n"] for r in rows}
 
 
 # ---------------- Hội thoại AI Agent ----------------

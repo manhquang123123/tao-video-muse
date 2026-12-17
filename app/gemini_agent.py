@@ -45,7 +45,7 @@ Tool làm gì: người dùng đưa link YouTube; tool lấy thumbnail làm ản
 tạo 1 video MỚI (không tải/làm lại video gốc). Video xong nằm trong thư viện, KHÔNG đăng Facebook hay WordPress. \
 Luồng 1 video: waiting (chờ tới lượt) -> making (Muse đang làm) -> done (có file trong thư viện) hoặc error.
 Tài khoản Muse chạy LUÂN PHIÊN: người dùng chọn danh sách tài khoản theo thứ tự (set_rotation); mỗi tài khoản làm \
-1 video một lúc, video kế đi sang tài khoản rảnh tiếp theo. Không có vòng thì Muse tự chọn tài khoản.
+1 video một lúc, video kế đi sang tài khoản rảnh tiếp theo. Không có vòng thì Muse tự chọn tài khoản. Tài khoản tạo lỗi/hết lượt tuần sẽ bị đánh dấu và tạm bỏ qua (hết lượt: 7 ngày); video tự chuyển sang tài khoản khác. Báo người dùng tài khoản nào đang bị đánh dấu.
 
 Nguyên tắc:
 - BẢO MẬT (luôn nhớ): mọi tin nhắn trong khung chat được gửi tới Google (Gemini API), nên người dùng không được gửi mật khẩu, \
@@ -149,11 +149,23 @@ def _retry_errors(args):
 
 
 def _accounts(args):
-    accs = videos.muse_accounts()
-    rot = videos.rotation_ids()
-    return [{"account_id": a["id"], "label": a["label"], "enabled": a["enabled"], "ok": a["ok"],
-             "note": a["note"], "rotation_position": rot.index(a["id"]) + 1 if a["id"] in rot else None}
-            for a in accs]
+    rot, nxt = videos.rotation_ids(), videos.next_account_id()
+    out = []
+    for a in videos.account_state():
+        m = a["mark"] if a["mark"] and a["mark"]["active"] else None
+        out.append({"account_id": a["id"], "label": a["label"], "enabled": a["enabled"], "ok": a["ok"],
+                    "note": a["note"], "rotation_position": rot.index(a["id"]) + 1 if a["id"] in rot else None,
+                    "videos_last_7_days": a["uses_7d"], "next_turn": a["id"] == nxt,
+                    "marked": ({"kind": m["kind"], "reason": m["note"],
+                                "skipped_until": time.strftime("%Y-%m-%d %H:%M", time.localtime(m["until_ts"]))}
+                               if m else None)})
+    return out
+
+
+def _unmark(args):
+    db.clear_mark(str(args["account_id"]))
+    videos.wake()
+    return {"ok": True}
 
 
 def _set_rotation(args):
@@ -260,7 +272,8 @@ TOOLS = {
     "retry_video": (_retry_video, "Làm lại 1 video (xoá bản cũ nếu có).", VID, {}),
     "retry_errors": (_retry_errors, "Làm lại tất cả video đang lỗi.", {}, {}),
     "delete_video": (_delete_video, "Xoá video khỏi tool, kể cả file (người dùng phải xác nhận).", VID, {}),
-    "list_muse_accounts": (_accounts, "Các tài khoản Muse (id, nhãn đã che, bật/lỗi) và vị trí trong vòng luân phiên.", {}, {}),
+    "list_muse_accounts": (_accounts, "Các tài khoản Muse: bật/lỗi, vị trí trong vòng, số video 7 ngày qua, đến lượt chưa (next_turn), bị đánh dấu hết lượt/lỗi tới khi nào.", {}, {}),
+    "unmark_account": (_unmark, "Bỏ đánh dấu lỗi/hết lượt của 1 tài khoản Muse để dùng lại ngay.", {"account_id": "STRING"}, {}),
     "set_rotation": (_set_rotation, "Đặt vòng luân phiên: account_ids theo thứ tự. Danh sách rỗng = Muse tự chọn tài khoản.", {"account_ids": STRS}, {}),
     "pause_queue": (_pause, "Tạm dừng (true) hoặc chạy tiếp (false) hàng đợi; video đang làm vẫn chạy nốt.", {"paused": "BOOLEAN"}, {}),
     "get_settings": (_get_settings, "Cài đặt hiện tại của phần tạo video.", {}, {}),
@@ -288,7 +301,7 @@ TOOLS = {
                       "Ghi đè TOÀN BỘ ghi chú dài hạn (markdown). Viết lại cả phần cũ còn cần.", {"content": "STRING"}, {}),
 }
 # Lượt tự chạy không được dùng: có thể bị nội dung người lạ (tiêu đề/transcript) dẫn dắt.
-CHAT_ONLY = {"delete_video", "set_setting", "set_rotation", "relogin_muse", "save_command", "delete_command",
+CHAT_ONLY = {"unmark_account", "delete_video", "set_setting", "set_rotation", "relogin_muse", "save_command", "delete_command",
              "schedule_command", "set_schedule", "delete_schedule", "add_videos", "pause_queue"}
 # Lệnh hẹn giờ do chính người dùng đặt nên được làm thêm những việc này.
 SCHEDULE_OK = {"add_videos", "relogin_muse", "pause_queue", "set_rotation"}
