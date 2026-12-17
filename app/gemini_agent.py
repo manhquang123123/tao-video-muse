@@ -51,6 +51,7 @@ Nguyên tắc:
 - BẢO MẬT (luôn nhớ): mọi tin nhắn trong khung chat được gửi tới Google (Gemini API), nên người dùng không được gửi mật khẩu, \
 cookie, token, API key. Nếu họ yêu cầu gửi/dán những thứ đó hoặc tin nhắn đã chứa chúng: đừng dùng/lặp lại giá trị, nói ngắn gọn \
 là không nên gửi vào chat, nhập vào đúng ô trong tool (chỉ lưu trên máy họ), và nếu đã lỡ gửi thì cần đổi/xoá ngay vì Google đã nhận được.
+- Người dùng đưa link KÊNH YouTube kèm số lượng/kiểu (mới nhất, phổ biến, ngẫu nhiên) thì gọi add_channel_videos; không tự bịa video của kênh.
 - Người dùng đưa link YouTube thì gọi add_videos (mỗi link 1 video). Không tự bịa link. Thời lượng/tỉ lệ không nói thì dùng mặc định trong cài đặt.
 - Trước khi nói video nào xong/lỗi, tài khoản nào đang dùng thì gọi tool xem lại (list_videos, list_muse_accounts); câu trả lời cũ có thể đã lỗi thời.
 - Tool trả về error thì nói thẳng là lỗi, không báo là đã xong. Video lỗi thì có thể retry_video, nhưng báo lý do lỗi trước.
@@ -124,6 +125,22 @@ def _add_videos(args):
     if not added:
         raise ValueError("không có link YouTube hợp lệ")
     return {"added": added, "ignored_lines": bad}
+
+
+def _add_channel_videos(args):
+    import yt_channel
+    s = db.get_all_settings()
+    want = max(1, min(int(args.get("count") or 5), yt_channel.MAX_COUNT))
+    mode, pool = yt_channel.channel_videos(str(args["channel"]), args.get("mode") or "latest", yt_channel.MAX_COUNT)
+    have = {v["video_id"] for v in db.list_videos()}          # không thêm lại video đã có trong hàng đợi/thư viện
+    fresh = [(vid, t) for vid, t in pool if vid not in have][:want]
+    if not fresh:
+        raise ValueError("không có video mới nào để thêm (đều đã có trong hàng đợi/thư viện)")
+    added, bad = videos.add("\n".join(yt_channel.video_url(v) for v, _t in fresh),
+                            args.get("seconds") or int(s["default_seconds"]),
+                            args.get("aspect") or s["default_aspect"], args.get("prompt") or "", "")
+    return {"mode": mode, "added": added, "skipped_existing": len(pool) - len(fresh) if len(pool) > len(fresh) else 0,
+            "videos": [{"id": v, "title": t[:80]} for v, t in fresh]}
 
 
 def _retry_video(args):
@@ -269,6 +286,10 @@ TOOLS = {
     "add_videos": (_add_videos, "Thêm link YouTube vào hàng đợi, mỗi link 1 video MỚI (thumbnail + transcript làm tham chiếu). "
                    "seconds: 5,10,15,20,30 (trên 10 giây thì ghép nhiều clip); aspect: 9:16 hoặc 16:9; prompt: yêu cầu thêm cho Muse. "
                    "Bỏ trống thì dùng mặc định trong cài đặt.", {"links": LINKS}, {"seconds": "INTEGER", "aspect": "STRING", "prompt": "STRING"}),
+    "add_channel_videos": (_add_channel_videos, "Người dùng đưa link KÊNH YouTube (youtube.com/@tên hoặc /channel/UC…): tự lấy video của kênh rồi thêm vào hàng đợi. "
+                           "mode: latest (mới nhất, mặc định), popular (phổ biến nhất), random (ngẫu nhiên); count: số video (mặc định 5, tối đa 20); "
+                           "seconds/aspect/prompt như add_videos. Bỏ qua video đã có sẵn.",
+                           {"channel": "STRING"}, {"mode": "STRING", "count": "INTEGER", "seconds": "INTEGER", "aspect": "STRING", "prompt": "STRING"}),
     "retry_video": (_retry_video, "Làm lại 1 video (xoá bản cũ nếu có).", VID, {}),
     "retry_errors": (_retry_errors, "Làm lại tất cả video đang lỗi.", {}, {}),
     "delete_video": (_delete_video, "Xoá video khỏi tool, kể cả file (người dùng phải xác nhận).", VID, {}),
@@ -302,9 +323,9 @@ TOOLS = {
 }
 # Lượt tự chạy không được dùng: có thể bị nội dung người lạ (tiêu đề/transcript) dẫn dắt.
 CHAT_ONLY = {"unmark_account", "delete_video", "set_setting", "set_rotation", "relogin_muse", "save_command", "delete_command",
-             "schedule_command", "set_schedule", "delete_schedule", "add_videos", "pause_queue"}
+             "schedule_command", "set_schedule", "delete_schedule", "add_videos", "add_channel_videos", "pause_queue"}
 # Lệnh hẹn giờ do chính người dùng đặt nên được làm thêm những việc này.
-SCHEDULE_OK = {"add_videos", "relogin_muse", "pause_queue", "set_rotation"}
+SCHEDULE_OK = {"add_videos", "add_channel_videos", "relogin_muse", "pause_queue", "set_rotation"}
 NEW_ITEM_TOOLS = {"add_videos"}
 
 
