@@ -449,6 +449,10 @@ async function loadLibrary() {
   const done = d.videos.filter(v => v.state === "done" && v.file);
   $("lib-count").textContent = `${done.length} video`;
   $("lib-path").textContent = d.folder;
+  // Chỉ vẽ lại khi danh sách đổi: vẽ lại mỗi 5 giây làm video đang phát bị dựng lại về 0:00.
+  const sig = done.map(v => `${v.id}:${v.file}`).join("|");
+  if (sig === loadLibrary.sig && $("lib-grid").children.length) return;
+  loadLibrary.sig = sig;
   $("lib-grid").innerHTML = done.length ? done.map(v => `<div class="vcard">
       <video controls preload="metadata" ${v.thumb ? `poster="/thumb/${esc(v.thumb)}"` : ""} src="/media/${esc(v.file)}"></video>
       <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
