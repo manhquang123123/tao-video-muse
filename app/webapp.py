@@ -270,14 +270,16 @@ class Handler(BaseHTTPRequestHandler):
             import subprocess
             try:
                 if os.name == "nt":
-                    subprocess.Popen(["explorer", f"/select,{path}"])      # mở thư mục và chọn sẵn file
+                    # Đường dẫn có dấu cách (vd "Quang Manh"): phải truyền thành chuỗi lệnh có ngoặc kép riêng
+                    # cho phần đường dẫn, và dùng dấu \\ chuẩn Windows, nếu không Explorer mở nhầm thư mục Documents.
+                    subprocess.Popen('explorer /select,"%s"' % os.path.normpath(path))
                 elif sys.platform == "darwin":
                     subprocess.Popen(["open", "-R", path])
                 else:
                     subprocess.Popen(["xdg-open", videos.VIDEO_DIR])
             except OSError as e:
                 raise ApiError(f"không mở được thư mục: {e}")
-            return self._ok(path=path)
+            return self._ok(path=os.path.normpath(path))
         if action is None and method == "DELETE":
             videos.delete(item)
             return self._ok()
