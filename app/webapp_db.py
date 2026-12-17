@@ -103,6 +103,16 @@ def init_db():
         role TEXT NOT NULL,
         content TEXT NOT NULL,
         created_at INTEGER NOT NULL)""")
+    _migrate()
+
+
+def _migrate():
+    """Bổ sung cột còn thiếu cho CSDL tạo bởi bản cũ (không có thì mỗi lần gửi video sẽ lỗi và bị gửi lặp)."""
+    have = {r["name"] for r in run("PRAGMA table_info(videos)", fetch=True)}
+    if not have:
+        return
+    if "started_at" not in have:
+        run("ALTER TABLE videos ADD COLUMN started_at INTEGER NOT NULL DEFAULT 0")
 
 
 # ---------------- Cài đặt ----------------

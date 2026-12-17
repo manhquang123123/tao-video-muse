@@ -290,9 +290,12 @@ def _submit(item, account_id, account_label):
     data = resp.json()
     if not data.get("jobs"):
         return _fail(item, "; ".join(data.get("errors") or []) or "muse2api không nhận link")
-    db.update_video(item["id"], state="making", job_id=data["jobs"][0]["id"],
-                    account_id=account_id, account_label=account_label,
-                    step="Đã gửi cho Muse", progress=2, error="", started_at=int(time.time()))
+    fields = dict(state="making", job_id=data["jobs"][0]["id"], account_id=account_id,
+                  account_label=account_label, step="Đã gửi cho Muse", progress=2, error="")
+    try:
+        db.update_video(item["id"], started_at=int(time.time()), **fields)
+    except Exception:   # CSDL thiếu cột...: vẫn phải ghi nhận đã gửi, nếu không sẽ gửi lặp mỗi 6 giây
+        db.update_video(item["id"], **fields)
     db.add_log("info", f"Video #{item['id']} gửi Muse"
                + (f" (tài khoản {account_label})" if account_label else " (Muse tự chọn tài khoản)") + ".")
 
