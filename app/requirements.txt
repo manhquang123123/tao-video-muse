@@ -1,0 +1,3 @@
+# Thư viện Python cho tool Tạo video Muse (muse2api có file riêng của nó).
+# check_deps.py tự kiểm tra + cài; giữ khớp với CHECKS trong file đó.
+requests[socks]

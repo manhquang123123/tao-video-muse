@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tạo video Muse</title>
+<script>
+  (function () {
+    var t = localStorage.getItem("theme") || "auto";
+    var dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
+<style>
+  :root { color-scheme: light; --bg:#f0f2f5; --text:#1c1e21; --card:#fff; --border:#dddfe2; --border2:#ccd0d5; --row:#eceef1;
+    --muted:#65676b; --chip:#e4e6eb; --soft:#f0f2f5; --head:#1877f2; --link:#1877f2; --accent-bg:#e7f3ff; --accent-line:#9ec9ff;
+    --ok:#1f7a10; --ok-bg:#e3f6e0; --bad:#c00; --bad-bg:#ffe0e0; --warn:#8a6100; --warn-bg:#fff3cd; }
+  :root[data-theme=dark] { color-scheme: dark; --bg:#18191a; --text:#e4e6eb; --card:#242526; --border:#3e4042; --border2:#4e4f50; --row:#33353a;
+    --muted:#b0b3b8; --chip:#3a3b3c; --soft:#3a3b3c; --head:#2d4a7a; --link:#6ab0ff; --accent-bg:#263951; --accent-line:#3d6aa5;
+    --ok:#6fd35c; --ok-bg:#1d3a1a; --bad:#ff6b6b; --bad-bg:#432020; --warn:#e8b84a; --warn-bg:#41361a; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Segoe UI", Arial, sans-serif; margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: var(--head); color: #fff; padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  header h1 { font-size: 17px; margin: 0; }
+  #worker-bar { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill { padding: 4px 12px; border-radius: 20px; font-weight: 600; background: var(--chip); color: var(--text); }
+  .pill.run { background: #42b72a; color: #fff; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 18px; background: var(--card); border-bottom: 1px solid var(--border); }
+  nav button.active { background: var(--accent-bg); color: var(--link); border-color: var(--accent-line); font-weight: 600; }
+  main { padding: 14px 18px 40px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  h3 { margin: 0 0 10px; font-size: 15px; }
+  button { cursor: pointer; border: 1px solid var(--border2); background: var(--card); color: var(--text); padding: 6px 12px; border-radius: 6px; font-size: 13px; }
+  button.primary { background: #1877f2; color: #fff; border-color: #1877f2; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--border2); background: var(--card); color: var(--text); border-radius: 6px; max-width: 100%; }
+  textarea { width: 100%; resize: vertical; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  label.inline { display: inline-flex; gap: 5px; align-items: center; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .grid input, .grid select { width: 100%; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background: var(--chip); color: var(--text); }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.danger { background: var(--bad-bg); color: var(--bad); }
+  .badge.wait { background: var(--warn-bg); color: var(--warn); }
+  .err { color: var(--bad); font-size: 13px; white-space: pre-line; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 6px; border-top: 1px solid var(--row); vertical-align: top; }
+  .mono { font-family: Consolas, monospace; }
+  .cap-text { max-width: 640px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .cap-text.open { display: block; max-height: 480px; overflow: auto; }
+  .stats { display: grid; grid-template-columns: auto auto auto auto; gap: 0 10px; font-size: 12px; white-space: nowrap; }
+  .stats b { text-align: right; font-weight: 600; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; margin-top: 18px; }
+  .two > .sub { margin-top: 0; }
+  .sub { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 18px; }
+  .sub h4 { margin: 0 0 12px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .sub > summary { cursor: pointer; }
+  .opts { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: center; }
+  #rv-rows td { padding: 10px 8px; vertical-align: middle; }
+  .acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  button.mini { padding: 2px 8px; font-size: 12px; margin-top: 4px; }
+  #logs { max-height: 65vh; overflow: auto; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
+  .lv-error { color: var(--bad); } .lv-warn { color: var(--warn); }
+  #toast { display: none; position: fixed; bottom: 20px; right: 20px; max-width: 420px; background: #1c1e21; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 99; }
+  #toast.bad { background: #b00020; }
+  main:has(#view-muse:not([hidden])) { padding: 8px 8px 0; }
+  #view-muse:not([hidden]) { display: flex; flex-direction: column; height: calc(100vh - 112px); min-height: 500px; }
+  #view-muse > .card { padding: 6px 12px; margin-bottom: 8px; }
+  #muse-box { flex: 1; min-height: 0; }
+  #m2a { display: block; width: 100%; height: 100%; border: 0; background: #fff; border-radius: 10px; }
+  #ag-log { height: 46vh; min-height: 240px; overflow: auto; border: 1px solid var(--row); border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); align-self: flex-start; }
+  .msg.user { background: var(--head); color: #fff; align-self: flex-end; }
+  dialog { border: 0; background: var(--card); color: var(--text); border-radius: 10px; padding: 16px; width: min(1000px, 94vw); max-height: 90vh; overflow: auto; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 8px; margin: 12px 0; }
+  .tile { background: var(--soft); border-radius: 8px; padding: 10px; }
+  .tile b { display: block; font-size: 19px; }
+
+  #ag-log { height: 46vh; min-height: 240px; overflow: auto; border: 1px solid var(--row); border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); align-self: flex-start; }
+  .msg.user { background: var(--head); color: #fff; align-self: flex-end; }
+  #lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .vcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .vcard video { width: 100%; background: #000; max-height: 420px; display: block; }
+  .vcard .meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .vcard .ttl { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .thumb { width: 100px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--soft); display: block; }
+  .bar { height: 6px; background: var(--row); border-radius: 4px; overflow: hidden; margin-top: 5px; min-width: 140px; }
+  .bar > i { display: block; height: 100%; background: #42b72a; }
+  .rot-row { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--row); }
+  .rot-row:first-child { border-top: 0; }
+  .rot-row .no { width: 22px; text-align: right; color: var(--muted); }
+  .rot-row button { padding: 1px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 Tạo video Muse</h1>
+  <div id="worker-bar">
+    <span id="q-pill" class="pill">Hàng đợi: …</span>
+    <button id="q-toggle"></button>
+  </div>
+</header>
+<nav id="nav">
+  <button data-view="agent">🤖 AI Agent</button>
+  <button data-view="make">🎬 Tạo video</button>
+  <button data-view="library">📚 Thư viện</button>
+  <button data-view="muse">🎨 Tài khoản Muse</button>
+  <button data-view="telegram">✈️ Telegram</button>
+  <button data-view="settings">⚙️ Cài đặt</button>
+  <button data-view="logs">📋 Nhật ký</button>
+</nav>
+<main>
+
+  <!-- ======================== Tạo video ======================== -->
+  <section id="view-make">
+    <div class="card">
+      <h3>Thêm link YouTube</h3>
+      <p class="muted" style="margin-top:0">Mỗi dòng 1 link. Tool lấy thumbnail làm ảnh tham chiếu + transcript, Muse viết kịch bản cảnh rồi tạo video mới.</p>
+      <textarea id="mk-links" rows="4" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."></textarea>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Thời lượng</label><select id="mk-seconds"></select></div>
+        <div><label>Tỉ lệ</label><select id="mk-aspect"><option value="9:16">9:16 (dọc)</option><option value="16:9">16:9 (ngang)</option></select></div>
+        <div><label>Tài khoản Muse</label><select id="mk-account"></select></div>
+        <div><label>Yêu cầu thêm cho Muse (tuỳ chọn, để trống dùng mặc định ở Cài đặt)</label><input id="mk-prompt" placeholder="vd: phong cách hoạt hình, ánh sáng ấm"></div>
+      </div>
+      <div class="row"><button class="primary" id="mk-add">+ Thêm vào hàng đợi</button><span id="mk-note" class="muted"></span></div>
+    </div>
+
+    <div class="card">
+      <h3>Luân phiên tài khoản Muse</h3>
+      <p class="muted" style="margin-top:0">Tick các tài khoản dùng để làm video, xếp theo thứ tự bằng ▲▼. Mỗi tài khoản làm 1 video một lúc; video kế tiếp đi sang tài khoản rảnh tiếp theo trong vòng. Không tick tài khoản nào thì Muse tự chọn.</p>
+      <div id="rot-list"></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="rot-save">Lưu vòng luân phiên</button><span id="rot-note" class="muted"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h3 style="margin:0">Hàng đợi <span id="q-counts" class="muted" style="font-weight:normal"></span></h3>
+        <button id="q-clear-err" class="danger">Dọn video lỗi</button>
+      </div>
+      <table><thead><tr><th style="width:110px"></th><th>Video</th><th>Tài khoản</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody id="q-rows"></tbody></table>
+    </div>
+  </section>
+
+  <!-- ======================== Thư viện ======================== -->
+  <section id="view-library" hidden>
+    <div class="card row" style="justify-content:space-between">
+      <span id="lib-count" class="muted"></span>
+      <button id="lib-clear" class="danger">Dọn thư viện</button>
+    </div>
+    <div id="lib-grid"></div>
+  </section>
+
+  <!-- ======================== Tài khoản Muse ======================== -->
+  <section id="view-muse" hidden>
+    <div class="card row"><span id="muse-status">Đang kiểm tra…</span><button id="muse-reload">⟳ Tải lại</button></div>
+    <div class="card row" style="flex-wrap:wrap;gap:8px">
+      <input type="file" id="am-file" accept=".txt" style="max-width:260px">
+      <button id="am-upload">📄 Đăng nhập acc Muse từ file</button>
+      <button id="am-retry">↻ Thử đăng nhập lại acc lỗi</button>
+      <label class="inline" style="margin:0"><input type="checkbox" id="am-hidden"> Ẩn cửa sổ Chrome</label>
+      <span id="am-status" class="muted"></span>
+    </div>
+    <pre id="am-log" class="card" hidden style="white-space:pre-wrap;max-height:260px;overflow:auto"></pre>
+    <div id="muse-box"></div>
+  </section>
+
+  <section id="view-agent" hidden>
+    <div class="card">
+      <h3>Ra lệnh cho Gemini</h3>
+      <div id="ag-log"></div>
+      <textarea id="ag-text" rows="2" placeholder="Vd: Làm video từ https://youtu.be/... 10 giây dọc. Video nào đang làm? (Đừng dán mật khẩu, token, cookie vào đây — chat được gửi tới Google)"></textarea>
+      <div class="row" style="margin-top:6px">
+        <button class="primary" id="ag-send">Gửi</button>
+        <button id="ag-clear">Hội thoại mới</button>
+        <span id="ag-busy" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Lệnh Gemini đã học</h3>
+      <p class="muted">Dạy bằng cách nhắn, vd: "học lệnh vid-sang: thêm các link tôi gửi, 10 giây dọc".</p>
+      <table><thead><tr><th>Lệnh</th><th>Các bước</th><th>Đã dùng</th><th></th></tr></thead><tbody id="ag-cmds"></tbody></table>
+      <h3 style="margin-top:16px">Lịch chạy lệnh</h3>
+      <p class="muted">Đặt bằng cách nhắn, vd: "mỗi sáng 8h làm lại các video lỗi". Tool phải đang mở.</p>
+      <table><thead><tr><th>Lệnh</th><th>Lần tới</th><th>Kết quả gần nhất</th><th></th></tr></thead><tbody id="ag-scheds"></tbody></table>
+      <details style="margin-top:14px"><summary id="ag-tools-sum">Gemini làm được những gì</summary><div id="ag-tools" style="margin-top:8px"></div></details>
+    </div>
+    <div class="card">
+      <h3>Cấu hình</h3>
+      <div class="grid">
+        <div><label>Gemini API key</label><input id="ag-key" type="password" autocomplete="off"></div>
+        <div><label>Model</label><input id="ag-model" class="mono"></div>
+        <div><label>Tự chạy mỗi (giờ)</label><input id="ag-interval" type="number" min="0.5" step="0.5"></div>
+      </div>
+      <label class="inline"><input type="checkbox" id="ag-enabled"> Tự chạy định kỳ: Gemini xem hàng đợi, làm lại video lỗi và báo kết quả (không tự thêm link mới)</label>
+      <div style="margin-top:10px"><label>Ghi chú dài hạn (agent_memory.md) — Gemini đọc mỗi lượt và tự cập nhật, bạn sửa tay được</label>
+        <textarea id="ag-memory" rows="8" class="mono"></textarea></div>
+      <div class="row" style="margin-top:8px"><button class="primary" id="ag-save">Lưu</button><button id="ag-test">Thử kết nối</button></div>
+    </div>
+  </section>
+
+  <section id="view-telegram" hidden>
+    <div class="card">
+      <h3>Telegram</h3>
+      <p class="muted">Tạo bot ở @BotFather, điền Token, nhắn bot 1 tin rồi bấm "Tự dò Chat ID".</p>
+      <label class="inline"><input type="checkbox" id="tg-enabled"> Bật Telegram: báo lỗi và chat 2 chiều với AI Agent</label>
+      <div class="grid" style="margin-top:10px">
+        <div><label>Bot Token</label><input id="tg-token" class="mono"></div>
+        <div><label>Chat ID</label><input id="tg-chat" class="mono"></div>
+      </div>
+      <div class="row">
+        <button id="tg-detect">Tự dò Chat ID</button>
+        <button id="tg-test">Gửi thử</button>
+        <button class="primary" id="tg-save">Lưu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== Cài đặt ======================== -->
+  <section id="view-settings" hidden>
+    <div class="card">
+      <h3>Giao diện</h3>
+      <select id="s-theme"><option value="auto">Theo máy</option><option value="light">Sáng</option><option value="dark">Tối</option></select>
+    </div>
+    <div class="card">
+      <h3>Mặc định khi tạo video</h3>
+      <div class="grid">
+        <div><label>Thời lượng mặc định</label><select id="s-seconds"></select></div>
+        <div><label>Tỉ lệ mặc định</label><select id="s-aspect"><option value="9:16">9:16 (dọc)</option><option value="16:9">16:9 (ngang)</option></select></div>
+        <div><label>Lấy tối đa bao nhiêu ký tự transcript</label><input id="s-chars" type="number" min="500" max="20000"></div>
+        <div><label>Số video chạy cùng lúc khi Muse tự chọn tài khoản (1–5)</label><input id="s-parallel" type="number" min="1" max="5"></div>
+        <div><label>Số lần tự làm lại khi lỗi (0–5)</label><input id="s-retries" type="number" min="0" max="5"></div>
+        <div><label>Proxy lấy transcript YouTube (tuỳ chọn)</label><input id="s-proxy" placeholder="host:port:user:pass"></div>
+      </div>
+      <label class="inline"><input type="checkbox" id="s-thumb"> Dùng thumbnail YouTube làm ảnh tham chiếu</label>
+      <label style="margin-top:10px">Yêu cầu thêm gửi Muse cho mọi video</label>
+      <textarea id="s-prompt" rows="3" placeholder="vd: Phong cách điện ảnh, không chữ chèn, nhân vật hư cấu"></textarea>
+      <div class="row" style="margin-top:10px"><button class="primary" id="s-save">Lưu cài đặt</button></div>
+    </div>
+  </section>
+
+  <!-- ======================== Nhật ký ======================== -->
+  <section id="view-logs" hidden>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <button id="log-refresh">↻ Tải lại</button>
+        <button class="danger" id="log-clear">Xoá hết</button>
+      </div>
+      <div id="logs"></div>
+    </div>
+  </section>
+
+</main>
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg; t.className = bad ? "bad" : "";
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.style.display = "none", 4000);
+}
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch("/api" + path, opt);
+  let data;
+  try { data = await r.json(); } catch (e) { throw new Error("lỗi server"); }
+  if (!data.ok) throw new Error(data.error || "lỗi không rõ");
+  return data;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function fmtTs(ts) { return ts ? new Date(ts * 1000).toLocaleString("vi-VN") : ""; }
+
+// ---------- Nav ----------
+const LOADERS = {
+  make: () => Promise.all([loadMake(), loadQueue()]),
+  library: loadLibrary,
+  muse: () => { pollAddmuse().catch(() => {}); return loadMuse(false); },
+  agent: loadAgent,
+  telegram: loadTelegram,
+  settings: loadSettings,
+  logs: loadLogs,
+};
+document.querySelectorAll("#nav button").forEach(btn => btn.onclick = () => showView(btn.dataset.view));
+function showView(view) {
+  if (!LOADERS[view]) view = "make";
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "view-" + view);
+  localStorage.setItem("view", view);
+  LOADERS[view]().catch(e => toast(e.message, true));
+}
+
+// ---------- Tạo video ----------
+let _accounts = [], _rotation = [], _settings = null, _paused = false;
+const STATE = { waiting: ["Chờ", "wait"], making: ["Đang làm", ""], done: ["Xong", "ok"], error: ["Lỗi", "danger"] };
+
+async function loadMake() {
+  const [st, ac] = await Promise.all([api("GET", "/settings"), api("GET", "/accounts")]);
+  _settings = st.settings;
+  const secs = st.seconds;
+  for (const id of ["mk-seconds", "s-seconds"]) {
+    const sel = $(id), keep = sel.value;
+    sel.innerHTML = secs.map(s => `<option value="${s}">${s} giây${s > 10 ? " (ghép nhiều clip)" : ""}</option>`).join("");
+    sel.value = keep || st.settings.default_seconds;
+  }
+  if (!$("mk-aspect").dataset.set) { $("mk-aspect").value = st.settings.default_aspect; $("mk-aspect").dataset.set = "1"; }
+  _accounts = ac.accounts; _rotation = ac.rotation.filter(id => _accounts.some(a => a.id === id));
+  const sel = $("mk-account"), keep = sel.value;
+  sel.innerHTML = `<option value="">Luân phiên / Muse tự chọn</option>` +
+    _accounts.filter(a => a.enabled).map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
+  sel.value = _accounts.some(a => a.id === keep) ? keep : "";
+  renderRotation(ac.error);
+}
+function renderRotation(err) {
+  const box = $("rot-list");
+  if (!_accounts.length) { box.innerHTML = `<span class="muted">${esc(err || "Chưa có tài khoản Muse — thêm ở tab 🎨 Tài khoản Muse.")}</span>`; return; }
+  const chosen = _rotation.map(id => _accounts.find(a => a.id === id)).filter(Boolean);
+  const rest = _accounts.filter(a => !_rotation.includes(a.id));
+  const row = (a, idx) => `<div class="rot-row">
+      <input type="checkbox" data-id="${esc(a.id)}" ${idx >= 0 ? "checked" : ""}>
+      <span class="no">${idx >= 0 ? idx + 1 : ""}</span><span>${esc(a.label)}</span>
+      ${!a.enabled ? '<span class="badge danger">tắt</span>' : a.ok === false ? `<span class="badge danger" title="${esc(a.note)}">lỗi</span>` : ""}
+      ${idx >= 0 ? `<button data-up="${esc(a.id)}" title="Lên">▲</button><button data-down="${esc(a.id)}" title="Xuống">▼</button>` : ""}</div>`;
+  box.innerHTML = chosen.map((a, i) => row(a, i)).join("") + rest.map(a => row(a, -1)).join("");
+  box.querySelectorAll("input[type=checkbox]").forEach(c => c.onchange = () => {
+    _rotation = _rotation.filter(x => x !== c.dataset.id);
+    if (c.checked) _rotation.push(c.dataset.id);
+    renderRotation();
+  });
+  const move = (id, d) => { const i = _rotation.indexOf(id), j = i + d; if (j < 0 || j >= _rotation.length) return;
+    [_rotation[i], _rotation[j]] = [_rotation[j], _rotation[i]]; renderRotation(); };
+  box.querySelectorAll("[data-up]").forEach(b => b.onclick = () => move(b.dataset.up, -1));
+  box.querySelectorAll("[data-down]").forEach(b => b.onclick = () => move(b.dataset.down, 1));
+}
+$("rot-save").onclick = async () => {
+  try { await api("PUT", "/rotation", { ids: _rotation });
+    $("rot-note").textContent = _rotation.length ? `Đã lưu — luân phiên ${_rotation.length} tài khoản.` : "Đã lưu — Muse sẽ tự chọn tài khoản.";
+  } catch (e) { toast(e.message, true); }
+};
+$("mk-add").onclick = async () => {
+  try {
+    const d = await api("POST", "/videos", { links: $("mk-links").value, seconds: +$("mk-seconds").value,
+      aspect: $("mk-aspect").value, prompt: $("mk-prompt").value, account_id: $("mk-account").value });
+    $("mk-links").value = "";
+    $("mk-note").textContent = `Đã thêm ${d.added} link` + (d.bad.length ? ` · bỏ qua ${d.bad.length} dòng không phải link YouTube` : "");
+    loadQueue();
+  } catch (e) { toast(e.message, true); }
+};
+
+async function loadQueue() {
+  const d = await api("GET", "/videos");
+  _paused = d.paused;
+  const c = d.counts, active = d.videos.filter(v => v.state === "waiting" || v.state === "making");
+  $("q-pill").textContent = `Hàng đợi: ${c.making} đang làm · ${c.waiting} chờ`;
+  $("q-pill").className = "pill" + (c.making ? " run" : "");
+  $("q-toggle").textContent = _paused ? "▶ Chạy tiếp" : "⏸ Tạm dừng";
+  $("q-counts").textContent = `(${c.waiting} chờ · ${c.making} đang làm · ${c.error} lỗi · ${c.done} xong)`;
+  const list = d.videos.filter(v => v.state !== "done");
+  $("q-rows").innerHTML = list.length ? list.map(v => {
+    const [label, cls] = STATE[v.state] || [v.state, ""];
+    return `<tr><td>${v.thumb ? `<img class="thumb" src="/thumb/${esc(v.thumb)}">` : '<div class="thumb"></div>'}</td>
+      <td><div class="ttl">${esc(v.title || v.url)}</div><div class="muted">#${v.id} · ${v.seconds}s · ${esc(v.aspect)} · <a href="${esc(v.url)}" target="_blank" rel="noopener">link</a></div></td>
+      <td class="muted">${esc(v.account_label || (v.pinned ? "đã chọn" : "tự động"))}</td>
+      <td><span class="badge ${cls}">${label}</span>${v.state === "making" ? `<div class="bar"><i style="width:${v.progress}%"></i></div>` : ""}
+        <div class="${v.state === "error" ? "err" : "muted"}">${esc(v.state === "error" ? v.error : v.step)}</div></td>
+      <td>${v.state === "making" ? "" : `<button data-retry="${v.id}">↻ Làm lại</button> `}<button class="danger" data-del="${v.id}">Xoá</button></td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="muted">Hàng đợi trống. Video xong nằm ở tab 📚 Thư viện.</td></tr>`;
+  $("q-rows").querySelectorAll("[data-retry]").forEach(b => b.onclick = () => act("POST", `/videos/${b.dataset.retry}/retry`));
+  $("q-rows").querySelectorAll("[data-del]").forEach(b => b.onclick = () => confirm("Xoá video này khỏi hàng đợi?") && act("DELETE", `/videos/${b.dataset.del}`));
+  return d;
+}
+async function act(method, path) {
+  try { await api(method, path); await loadQueue(); } catch (e) { toast(e.message, true); }
+}
+$("q-toggle").onclick = async () => {
+  try { await api("PUT", "/settings", { paused: _paused ? "0" : "1" }); await loadQueue(); } catch (e) { toast(e.message, true); }
+};
+$("q-clear-err").onclick = async () => {
+  if (!confirm("Xoá hết các video đang lỗi?")) return;
+  try { const d = await api("GET", "/videos");
+    for (const v of d.videos.filter(v => v.state === "error")) await api("DELETE", `/videos/${v.id}`);
+    loadQueue(); } catch (e) { toast(e.message, true); }
+};
+
+// ---------- Thư viện ----------
+async function loadLibrary() {
+  const d = await api("GET", "/videos");
+  const done = d.videos.filter(v => v.state === "done" && v.file);
+  $("lib-count").textContent = `${done.length} video`;
+  $("lib-grid").innerHTML = done.length ? done.map(v => `<div class="vcard">
+      <video controls preload="metadata" ${v.thumb ? `poster="/thumb/${esc(v.thumb)}"` : ""} src="/media/${esc(v.file)}"></video>
+      <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
+        <div class="muted">${v.seconds}s · ${esc(v.aspect)} · ${fmtTs(v.updated_at)}${v.account_label ? " · " + esc(v.account_label) : ""}</div>
+        <div class="row"><a href="/media/${esc(v.file)}?download=1"><button>⬇ Tải về</button></a>
+          <button data-redo="${v.id}">↻ Làm lại</button><button class="danger" data-del="${v.id}">Xoá</button></div></div></div>`).join("")
+    : `<div class="card muted">Chưa có video nào xong.</div>`;
+  $("lib-grid").querySelectorAll("[data-redo]").forEach(b => b.onclick = async () => {
+    if (!confirm("Làm lại video này? Bản cũ sẽ bị xoá.")) return;
+    try { await api("POST", `/videos/${b.dataset.redo}/retry`); toast("Đã đưa vào hàng đợi."); loadLibrary(); } catch (e) { toast(e.message, true); } });
+  $("lib-grid").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("Xoá video này (cả file)?")) return;
+    try { await api("DELETE", `/videos/${b.dataset.del}`); loadLibrary(); } catch (e) { toast(e.message, true); } });
+}
+$("lib-clear").onclick = async () => {
+  if (!confirm("Xoá TẤT CẢ video đã xong (cả file)? Không khôi phục được.")) return;
+  try { const d = await api("POST", "/videos/clear-done", { only: "done" }); toast(`Đã xoá ${d.removed} video.`); loadLibrary(); } catch (e) { toast(e.message, true); }
+};
+
+// ---------- Tài khoản Muse ----------
+let _museTried = false;
+async function loadMuse(reload) {
+  let d = await api("GET", "/muse2api");
+  if (d.muse2api.found && !d.muse2api.running && !_museTried) {
+    _museTried = true;
+    $("muse-status").textContent = "⏳ Đang bật muse2api…";
+    d = await api("POST", "/muse2api/start", {});
+  }
+  const m = d.muse2api;
+  $("muse-status").textContent = d.start_error ? "❌ " + d.start_error
+    : !m.found ? "❌ Không thấy thư mục muse2api cạnh tool"
+    : !m.running ? "⏳ muse2api chưa chạy — đợi chút rồi bấm Tải lại"
+    : m.other_copy ? "❌ Cổng đang do một bản muse2api khác chạy"
+    : (m.accounts ? `✅ Đang chạy — ${m.accounts} acc Muse` : "✅ Đang chạy — chưa có acc Muse nào, thêm ở khung bên dưới");
+  const base = m.running && !m.other_copy ? m.base_url : "";
+  const frame = $("m2a");
+  if (!base) $("muse-box").innerHTML = "";
+  else if (!frame || reload) $("muse-box").innerHTML = `<iframe id="m2a" allow="clipboard-read; clipboard-write" src="${esc(base)}/admin?theme=${document.documentElement.dataset.theme}"></iframe>`;
+}
+$("muse-reload").onclick = () => pollAddmuse().then(() => loadMuse(true)).catch(e => toast(e.message, true));
+let _amTimer = 0;
+async function pollAddmuse() {
+  clearTimeout(_amTimer);
+  const d = await api("GET", "/muse2api/addmuse");
+  const job = d.job || {};
+  $("am-status").textContent = job.running ? (job.message || "đang chạy...") : (job.error ? "❌ " + job.error : (job.message || ""));
+  const box = $("am-log");
+  box.hidden = !job.log;
+  if (box.textContent !== job.log) { box.textContent = job.log || ""; box.scrollTop = box.scrollHeight; }
+  if (job.running) _amTimer = setTimeout(() => pollAddmuse().catch(() => {}), 2000);
+}
+$("am-hidden").checked = localStorage.getItem("amHidden") === "1";
+$("am-hidden").onchange = () => localStorage.setItem("amHidden", $("am-hidden").checked ? "1" : "0");
+$("am-upload").onclick = async () => {
+  const file = $("am-file").files[0];
+  if (!file) return toast("Chưa chọn file .txt", true);
+  const content = await file.text();
+  try { await api("POST", "/muse2api/addmuse", { content, hidden: $("am-hidden").checked });
+    toast("Đã bắt đầu đăng nhập — xem tiến trình bên dưới."); pollAddmuse(); } catch (e) { toast(e.message, true); }
+};
+$("am-retry").onclick = async () => {
+  try { await api("POST", "/muse2api/museretry", { hidden: $("am-hidden").checked }); toast("Đang thử đăng nhập lại acc lỗi..."); pollAddmuse(); }
+  catch (e) { toast(e.message, true); }
+};
+
+let _agBusy = false;
+async function loadAgent() {
+  const d = await api("GET", "/agent/settings");
+  $("ag-key").value = ""; $("ag-key").placeholder = d.has_key ? "đã lưu — để trống là giữ nguyên" : "dán key từ aistudio.google.com";
+  $("ag-model").value = d.model; $("ag-interval").value = d.interval_hours;
+  $("ag-enabled").checked = d.enabled; $("ag-memory").value = d.memory;
+  await Promise.all([loadAgentLog(), loadSkills()]);
+}
+let _cmds = [];
+async function loadSkills() {
+  const d = await api("GET", "/agent/skills");
+  _cmds = d.commands;
+  $("ag-cmds").innerHTML = d.commands.map(c => `<tr><td><b>${esc(c.name)}</b><div class="muted">${esc(c.description)}</div></td>
+    <td style="white-space:pre-wrap">${esc(c.steps)}</td><td>${c.uses}</td>
+    <td><button data-cedit="${esc(c.name)}">Sửa</button> <button data-cdel="${esc(c.name)}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Chưa học lệnh nào.</td></tr>`;
+  $("ag-scheds").innerHTML = d.schedules.map(s => `<tr><td>${esc(s.command)}</td><td>${s.enabled ? fmtTs(s.next_run) : "đang tắt"}</td>
+    <td class="muted">${s.last_run ? fmtTs(s.last_run) + " — " + esc(s.last_result.slice(0, 200)) : "chưa chạy"}</td>
+    <td><button data-stog="${s.id}" data-on="${s.enabled ? "" : 1}">${s.enabled ? "Tắt" : "Bật"}</button> <button data-sdel="${s.id}" class="danger">Xoá</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Chưa có lịch nào.</td></tr>`;
+  $("ag-tools-sum").textContent = `Gemini làm được những gì (${d.tools.length} lệnh có sẵn)`;
+  $("ag-tools").innerHTML = d.tools.map(t => `<div style="margin-bottom:4px"><code>${esc(t.name)}</code> <span class="muted">${esc(t.description)}</span></div>`).join("");
+}
+$("view-agent").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { cedit, cdel, stog, sdel, on } = b.dataset;
+  try {
+    if (cedit) {
+      const c = _cmds.find(x => x.name === cedit), steps = prompt(`Các bước của lệnh "${cedit}":`, c.steps);
+      if (steps === null) return;
+      await api("PUT", `/agent/commands/${encodeURIComponent(cedit)}`, { description: c.description, steps });
+    } else if (cdel) { if (!confirm(`Xoá lệnh "${cdel}"?`)) return; await api("DELETE", `/agent/commands/${encodeURIComponent(cdel)}`); }
+    else if (stog) await api("PUT", `/agent/schedules/${stog}`, { enabled: !!on });
+    else if (sdel) { if (!confirm("Xoá lịch này?")) return; await api("DELETE", `/agent/schedules/${sdel}`); }
+    else return;
+    loadSkills();
+  } catch (err) { toast(err.message, true); }
+});
+async function loadAgentLog() {
+  if (_agBusy) return;
+  const d = await api("GET", "/agent/messages"), box = $("ag-log");
+  const html = d.messages.map(m => `<div class="msg ${m.role === "user" ? "user" : ""}" title="${fmtTs(m.created_at)}">${esc(m.content)}</div>`).join("")
+    || `<span class="muted">Chưa có tin nhắn. Chat ở đây hoặc nhắn bot Telegram, chung 1 cuộc hội thoại.</span>`;
+  if (!_agBusy && box.dataset.html !== html) { box.innerHTML = box.dataset.html = html; box.scrollTop = box.scrollHeight; }
+}
+$("ag-send").onclick = async () => {
+  const text = $("ag-text").value.trim();
+  if (!text || _agBusy) return;
+  _agBusy = true; $("ag-send").disabled = true; $("ag-busy").textContent = "Gemini đang làm…"; $("ag-text").value = "";
+  const t0 = Date.now(), tick = setInterval(() => $("ag-busy").textContent = `Gemini đang làm… ${Math.round((Date.now() - t0) / 1000)}s`, 1000);
+  $("ag-log").insertAdjacentHTML("beforeend", `<div class="msg user">${esc(text)}</div>`);
+  $("ag-log").scrollTop = $("ag-log").scrollHeight; $("ag-log").dataset.html = "";
+  try { await api("POST", "/agent/chat", { text }); } catch (e) { $("ag-text").value = text; toast(e.message, true); }
+  clearInterval(tick);
+  _agBusy = false; $("ag-send").disabled = false; $("ag-busy").textContent = "";
+  loadAgentLog().catch(() => {}); loadSkills().catch(() => {});
+};
+$("ag-text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ag-send").click(); } };
+$("ag-clear").onclick = () => { if (confirm("Xoá hội thoại? Ghi chú dài hạn vẫn giữ.")) api("DELETE", "/agent/messages").then(loadAgentLog).catch(e => toast(e.message, true)); };
+$("ag-save").onclick = () => api("PUT", "/agent/settings", {
+  api_key: $("ag-key").value, model: $("ag-model").value, interval_hours: $("ag-interval").value,
+  enabled: $("ag-enabled").checked, memory: $("ag-memory").value,
+}).then(() => { toast("Đã lưu."); loadAgent(); }).catch(e => toast(e.message, true));
+$("ag-test").onclick = () => api("POST", "/agent/settings/test", { api_key: $("ag-key").value, model: $("ag-model").value })
+  .then(() => toast("Gemini kết nối được.")).catch(e => toast(e.message, true));
+
+// ---------- Telegram ----------
+async function loadTelegram() {
+  const d = await api("GET", "/telegram");
+  $("tg-enabled").checked = d.enabled;
+  $("tg-token").value = d.bot_token || "";
+  $("tg-chat").value = d.chat_id || "";
+}
+$("tg-detect").onclick = async () => {
+  try {
+    const r = await api("POST", "/telegram/detect", { bot_token: $("tg-token").value });
+    $("tg-chat").value = r.chat_id;
+    toast("Đã dò được Chat ID.");
+  } catch (e) { toast(e.message, true); }
+};
+$("tg-test").onclick = () => api("POST", "/telegram/test", {
+  bot_token: $("tg-token").value, chat_id: $("tg-chat").value,
+}).then(() => toast("Đã gửi thử — kiểm tra Telegram.")).catch(e => toast(e.message, true));
+$("tg-save").onclick = () => api("PUT", "/telegram", {
+  enabled: $("tg-enabled").checked, bot_token: $("tg-token").value, chat_id: $("tg-chat").value,
+}).then(() => toast("Đã lưu.")).catch(e => toast(e.message, true));
+
+// ---------- Cài đặt ----------
+async function loadSettings() {
+  await loadMake().catch(() => {});
+  const s = (await api("GET", "/settings")).settings;
+  $("s-seconds").value = s.default_seconds; $("s-aspect").value = s.default_aspect;
+  $("s-chars").value = s.max_chars; $("s-parallel").value = s.auto_parallel; $("s-retries").value = s.auto_retries;
+  $("s-proxy").value = s.yt_proxy; $("s-thumb").checked = s.use_thumb === "1"; $("s-prompt").value = s.default_prompt;
+}
+$("s-save").onclick = async () => {
+  try { await api("PUT", "/settings", { default_seconds: $("s-seconds").value, default_aspect: $("s-aspect").value,
+      max_chars: $("s-chars").value, auto_parallel: $("s-parallel").value, auto_retries: $("s-retries").value,
+      yt_proxy: $("s-proxy").value, use_thumb: $("s-thumb").checked ? "1" : "0", default_prompt: $("s-prompt").value });
+    toast("Đã lưu cài đặt."); } catch (e) { toast(e.message, true); }
+};
+function applyTheme() {
+  const t = localStorage.getItem("theme") || "auto";
+  const theme = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  const frame = $("m2a");
+  if (frame && frame.contentWindow) frame.contentWindow.postMessage({ toolTheme: theme }, "*");
+}
+$("s-theme").value = localStorage.getItem("theme") || "auto";
+$("s-theme").onchange = () => { localStorage.setItem("theme", $("s-theme").value); applyTheme(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+// ---------- Nhật ký ----------
+async function loadLogs() {
+  const d = await api("GET", "/logs");
+  $("logs").innerHTML = d.logs.length ? d.logs.map(l => `<div class="lv-${esc(l.level)}">${fmtTs(l.ts)} [${esc(l.level)}] ${esc(l.msg)}</div>`).join("") : '<span class="muted">Chưa có nhật ký.</span>';
+  $("logs").scrollTop = $("logs").scrollHeight;
+}
+$("log-refresh").onclick = () => loadLogs().catch(e => toast(e.message, true));
+$("log-clear").onclick = async () => { if (confirm("Xoá hết nhật ký?")) { await api("DELETE", "/logs"); loadLogs(); } };
+
+// ---------- Tự cập nhật ----------
+setInterval(() => {
+  if (document.hidden) return;
+  const v = localStorage.getItem("view");
+  if (v === "make" || !v) loadQueue().catch(() => {});
+  else if (v === "library") loadLibrary().catch(() => {});
+}, 5000);
+loadQueue().catch(() => {});
+showView(localStorage.getItem("view") || "agent");
+</script>
+</body>
+</html>
