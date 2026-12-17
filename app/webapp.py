@@ -539,7 +539,7 @@ class Handler(BaseHTTPRequestHandler):
         aspect = str(data.get("default_aspect") or "").strip()
         if aspect and aspect not in videos.ASPECTS:
             raise ApiError("tỉ lệ phải là 9:16 hoặc 16:9")
-        for key in ("use_thumb", "paused"):
+        for key in ("use_thumb", "paused", "confirm_delete"):
             if str(data.get(key) or "").strip() not in ("", "0", "1"):
                 raise ApiError(f"{key} chỉ nhận 0 hoặc 1")
         if len(str(data.get("default_prompt") or "")) > 30000:

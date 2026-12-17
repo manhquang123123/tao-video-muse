@@ -256,6 +256,7 @@
         <div><label>Proxy lấy transcript YouTube (tuỳ chọn)</label><input id="s-proxy" placeholder="host:port:user:pass"></div>
       </div>
       <label class="inline"><input type="checkbox" id="s-thumb"> Dùng thumbnail YouTube làm ảnh tham chiếu</label>
+      <label class="inline"><input type="checkbox" id="s-confirmdel"> Hỏi lại trước khi xoá video (bỏ tick = xoá luôn, không hiện hộp thoại)</label>
       <div class="row" style="margin-top:10px"><button class="primary" id="s-save">Lưu cài đặt</button></div>
     </div>
   </section>
@@ -431,7 +432,7 @@ async function loadQueue() {
       <td>${v.state === "making" ? "" : `<button data-retry="${v.id}">↻ Làm lại</button> `}<button class="danger" data-del="${v.id}">Xoá</button></td></tr>`;
   }).join("") : `<tr><td colspan="5" class="muted">Hàng đợi trống. Video xong nằm ở tab 📚 Thư viện.</td></tr>`;
   $("q-rows").querySelectorAll("[data-retry]").forEach(b => b.onclick = () => act("POST", `/videos/${b.dataset.retry}/retry`));
-  $("q-rows").querySelectorAll("[data-del]").forEach(b => b.onclick = () => confirm("Xoá video này khỏi hàng đợi?") && act("DELETE", `/videos/${b.dataset.del}`));
+  $("q-rows").querySelectorAll("[data-del]").forEach(b => b.onclick = () => askDelete("Xoá video này khỏi hàng đợi?") && act("DELETE", `/videos/${b.dataset.del}`));
   return d;
 }
 async function act(method, path) {
@@ -471,7 +472,7 @@ async function loadLibrary() {
     if (!confirm("Làm lại video này? Bản cũ sẽ bị xoá.")) return;
     try { await api("POST", `/videos/${b.dataset.redo}/retry`); toast("Đã đưa vào hàng đợi."); loadLibrary(); } catch (e) { toast(e.message, true); } });
   $("lib-grid").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("Xoá video này (cả file)?")) return;
+    if (!askDelete("Xoá video này (cả file)?")) return;
     try { await api("DELETE", `/videos/${b.dataset.del}`); loadLibrary(); } catch (e) { toast(e.message, true); } });
 }
 $("lib-open").onclick = async () => { try { await api("POST", "/videos/open-folder", {}); } catch (e) { toast(e.message, true); } };
@@ -626,18 +627,24 @@ $("tg-save").onclick = () => api("PUT", "/telegram", {
 }).then(() => toast("Đã lưu.")).catch(e => toast(e.message, true));
 
 // ---------- Cài đặt ----------
+// Có hỏi lại trước khi xoá video không (đổi ở Cài đặt). Mặc định có; đọc sớm lúc mở trang.
+let confirmDelete = true;
+const askDelete = msg => !confirmDelete || confirm(msg);
+api("GET", "/settings").then(d => { confirmDelete = d.settings.confirm_delete !== "0"; }).catch(() => {});
+
 async function loadSettings() {
   pollUpdate();
   await loadMake().catch(() => {});
   const s = (await api("GET", "/settings")).settings;
   $("s-seconds").value = s.default_seconds; $("s-aspect").value = s.default_aspect;
   $("s-chars").value = s.max_chars; $("s-parallel").value = s.auto_parallel; $("s-retries").value = s.auto_retries;
-  $("s-proxy").value = s.yt_proxy; $("s-thumb").checked = s.use_thumb === "1"; 
+  $("s-proxy").value = s.yt_proxy; $("s-thumb").checked = s.use_thumb === "1"; $("s-confirmdel").checked = s.confirm_delete !== "0"; confirmDelete = s.confirm_delete !== "0";
 }
 $("s-save").onclick = async () => {
   try { await api("PUT", "/settings", { default_seconds: $("s-seconds").value, default_aspect: $("s-aspect").value,
       max_chars: $("s-chars").value, auto_parallel: $("s-parallel").value, auto_retries: $("s-retries").value,
-      yt_proxy: $("s-proxy").value, use_thumb: $("s-thumb").checked ? "1" : "0" });
+      yt_proxy: $("s-proxy").value, use_thumb: $("s-thumb").checked ? "1" : "0", confirm_delete: $("s-confirmdel").checked ? "1" : "0" });
+    confirmDelete = $("s-confirmdel").checked;
     toast("Đã lưu cài đặt."); } catch (e) { toast(e.message, true); }
 };
 function applyTheme() {
