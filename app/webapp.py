@@ -525,7 +525,7 @@ class Handler(BaseHTTPRequestHandler):
         seconds = str(data.get("default_seconds") or "").strip()
         if seconds and not (seconds.isdigit() and int(seconds) in videos.SECONDS_CHOICES):
             raise ApiError("thời lượng phải là " + ", ".join(map(str, videos.SECONDS_CHOICES)) + " giây")
-        num("max_chars", 500, 20000, "số ký tự transcript")
+        num("max_chars", 500, 50000, "số ký tự transcript")
         num("auto_parallel", 1, 5, "số video chạy cùng lúc")
         num("auto_retries", 0, 5, "số lần tự làm lại")
         aspect = str(data.get("default_aspect") or "").strip()
