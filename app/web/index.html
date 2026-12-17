@@ -84,12 +84,12 @@
   #ag-log { height: 46vh; min-height: 240px; overflow: auto; border: 1px solid var(--row); border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; }
   .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); align-self: flex-start; }
   .msg.user { background: var(--head); color: #fff; align-self: flex-end; }
-  #lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 235px)); gap: 12px; justify-content: start; }
+  #lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 205px)); gap: 12px; justify-content: start; }
   .vcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
   .vcard video { width: 100%; background: #000; display: block; object-fit: cover; }  /* không dùng poster ngang của YouTube: video dọc phải hiện dọc ngay từ đầu */
-  .vcard .vbtns { gap: 4px; flex-wrap: nowrap; }
+  .vcard .vbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }   /* 2 hàng x 2 nút, mỗi nút giãn khít chiều ngang */
   .vcard .vbtns a { display: contents; }
-  .vcard .vbtns button { flex: 1 1 auto; }
+  .vcard .vbtns button { width: 100%; }
   .vcard .vbtns button { padding: 4px 7px; font-size: 12px; white-space: nowrap; }
   .vcard .meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
   .vcard .ttl { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
