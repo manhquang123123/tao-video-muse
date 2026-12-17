@@ -133,7 +133,7 @@ def live_status():
         if t.get("kind") == "video" and t.get("status") in ("processing", "queued", "pending", "running"):
             out["generating"].append({"status": t.get("status"), "progress": t.get("progress") or 0,
                                       "elapsed": int(now - (t.get("started_at") or t.get("created_at") or now)),
-                                      "account": labels.get(t.get("account"), "")})
+                                      "account": labels.get(t.get("account"), ""), "account_id": t.get("account") or ""})
     out["state"] = "generating" if out["generating"] else "idle"
     return out
 

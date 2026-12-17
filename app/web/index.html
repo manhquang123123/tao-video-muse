@@ -382,6 +382,17 @@ $("mk-add").onclick = async () => {
   } catch (e) { toast(e.message, true); }
 };
 
+// Trạng thái Muse thật cho từng video đang làm (thay cho thanh % thô): kết nối + đang tạo video + % Muse báo.
+let _live = null;
+function museLine(v) {
+  if (!_live) return "";
+  if (_live.state === "disconnected" || _live.state === "starting")
+    return `<div class="err">${_live.state === "starting" ? "🟡 Muse: đang khởi động…" : "🔴 Muse: Disconnected"}</div>`;
+  const g = _live.generating.find(x => x.account_id && x.account_id === v.account_id)
+    || (_live.generating.length === 1 && !v.account_id ? _live.generating[0] : null);
+  if (g) return `<div><span class="badge ok">⚡ Connected</span> <span class="badge wait">🎬 Generating video… ${g.progress}%</span></div>`;
+  return `<div><span class="badge ok">⚡ Connected</span> <span class="badge">✍️ Đang chuẩn bị (lấy transcript/viết cảnh)</span></div>`;
+}
 // Muse chỉ báo tiến độ thô (đứng ở vài % tới khi xong cả clip) nên hiện thêm thời gian đã chạy cho đỡ lo.
 function elapsedNote(v) {
   if (!v.started_at) return "";
@@ -404,7 +415,7 @@ async function loadQueue() {
     return `<tr><td>${v.thumb ? `<img class="thumb" src="/thumb/${esc(v.thumb)}">` : '<div class="thumb"></div>'}</td>
       <td><div class="ttl">${esc(v.title || v.url)}</div><div class="muted">#${v.id} · ${v.seconds}s · ${esc(v.aspect)} · <a href="${esc(v.url)}" target="_blank" rel="noopener">link</a></div></td>
       <td>${v.account_label ? esc(v.account_label) : `<span class="muted">${v.state === "waiting" ? "chờ xếp acc" : "Muse tự chọn"}</span>`}</td>
-      <td><span class="badge ${cls}">${label}</span>${v.state === "making" ? `<div class="bar"><i style="width:${v.progress}%"></i></div>${elapsedNote(v)}` : ""}
+      <td><span class="badge ${cls}">${label}</span>${v.state === "making" ? museLine(v) + elapsedNote(v) : ""}
         <div class="${v.state === "error" ? "err" : "muted"}">${esc(v.state === "error" ? v.error : v.step)}</div></td>
       <td>${v.state === "making" ? "" : `<button data-retry="${v.id}">↻ Làm lại</button> `}<button class="danger" data-del="${v.id}">Xoá</button></td></tr>`;
   }).join("") : `<tr><td colspan="5" class="muted">Hàng đợi trống. Video xong nằm ở tab 📚 Thư viện.</td></tr>`;
@@ -654,7 +665,7 @@ setTimeout(pollUpdate, 1500); setInterval(pollUpdate, 600000);
 async function pollMuse() {
   const pill = $("muse-pill");
   try {
-    const l = (await api("GET", "/muse-live")).live;
+    const l = (await api("GET", "/muse-live")).live; _live = l;
     let text, cls = "pill";
     if (l.state === "generating") {
       const g = l.generating;
