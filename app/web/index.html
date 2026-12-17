@@ -87,6 +87,7 @@
   #lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 205px)); gap: 12px; justify-content: start; }
   .vcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
   .vcard video { width: 100%; background: #000; display: block; object-fit: cover; }  /* không dùng poster ngang của YouTube: video dọc phải hiện dọc ngay từ đầu */
+  .vcard .ylink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vcard .vbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }   /* 2 hàng x 2 nút, mỗi nút giãn khít chiều ngang */
   .vcard .vbtns a { display: contents; }
   .vcard .vbtns button { width: 100%; }
@@ -461,7 +462,8 @@ async function loadLibrary() {
   $("lib-grid").innerHTML = done.length ? done.map(v => `<div class="vcard">
       <video controls preload="metadata" style="aspect-ratio:${esc(String(v.aspect || "9:16").replace(":", " / "))}" src="/media/${esc(v.file)}#t=0.1"></video>
       <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
-        <div class="muted">${v.seconds}s · ${esc(v.aspect)} · ${fmtTs(v.updated_at)}${v.account_label ? " · " + esc(v.account_label) : ""}</div>
+        <div class="muted">${v.seconds}s · ${esc(v.aspect)} · ${fmtTs(v.updated_at)}</div>
+        <div class="muted ylink" title="${esc(v.account_label ? "Làm bằng " + v.account_label : "")}"><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(String(v.url).replace(/^https?:\/\/(www\.)?/, ""))}</a></div>
         <div class="row vbtns"><a href="/media/${esc(v.file)}?download=1"><button title="Tải video về">⬇ Tải</button></a>
           <button data-reveal="${v.id}" title="Hiện file trong thư mục (Explorer)">📂 Folder</button>
           <button data-redo="${v.id}" title="Làm lại video này">↻ Lại</button><button class="danger" data-del="${v.id}" title="Xoá video">Xoá</button></div></div></div>`).join("")
