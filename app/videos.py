@@ -255,7 +255,7 @@ def _submit(item, account_id, account_label):
         return _fail(item, "; ".join(data.get("errors") or []) or "muse2api không nhận link")
     db.update_video(item["id"], state="making", job_id=data["jobs"][0]["id"],
                     account_id=account_id, account_label=account_label,
-                    step="Đã gửi cho Muse", progress=2, error="")
+                    step="Đã gửi cho Muse", progress=2, error="", started_at=int(time.time()))
     db.add_log("info", f"Video #{item['id']} gửi Muse"
                + (f" (tài khoản {account_label})" if account_label else " (Muse tự chọn tài khoản)") + ".")
 

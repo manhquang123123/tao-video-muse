@@ -381,6 +381,14 @@ $("mk-add").onclick = async () => {
   } catch (e) { toast(e.message, true); }
 };
 
+// Muse chỉ báo tiến độ thô (đứng ở vài % tới khi xong cả clip) nên hiện thêm thời gian đã chạy cho đỡ lo.
+function elapsedNote(v) {
+  if (!v.started_at) return "";
+  const min = Math.floor((Date.now() / 1000 - v.started_at) / 60);
+  const slow = min >= 25;
+  return `<div class="${slow ? "err" : "muted"}">⏱ đã chạy ${min < 1 ? "dưới 1" : min} phút`
+    + (slow ? " — lâu bất thường, có thể bấm Xoá rồi thêm lại" : " (video 10 giây thường vài phút)") + "</div>";
+}
 async function loadQueue() {
   const d = await api("GET", "/videos");
   _paused = d.paused;
@@ -395,7 +403,7 @@ async function loadQueue() {
     return `<tr><td>${v.thumb ? `<img class="thumb" src="/thumb/${esc(v.thumb)}">` : '<div class="thumb"></div>'}</td>
       <td><div class="ttl">${esc(v.title || v.url)}</div><div class="muted">#${v.id} · ${v.seconds}s · ${esc(v.aspect)} · <a href="${esc(v.url)}" target="_blank" rel="noopener">link</a></div></td>
       <td>${v.account_label ? esc(v.account_label) : `<span class="muted">${v.state === "waiting" ? "chờ xếp acc" : "Muse tự chọn"}</span>`}</td>
-      <td><span class="badge ${cls}">${label}</span>${v.state === "making" ? `<div class="bar"><i style="width:${v.progress}%"></i></div>` : ""}
+      <td><span class="badge ${cls}">${label}</span>${v.state === "making" ? `<div class="bar"><i style="width:${v.progress}%"></i></div>${elapsedNote(v)}` : ""}
         <div class="${v.state === "error" ? "err" : "muted"}">${esc(v.state === "error" ? v.error : v.step)}</div></td>
       <td>${v.state === "making" ? "" : `<button data-retry="${v.id}">↻ Làm lại</button> `}<button class="danger" data-del="${v.id}">Xoá</button></td></tr>`;
   }).join("") : `<tr><td colspan="5" class="muted">Hàng đợi trống. Video xong nằm ở tab 📚 Thư viện.</td></tr>`;

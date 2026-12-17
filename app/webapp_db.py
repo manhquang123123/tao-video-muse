@@ -40,7 +40,7 @@ DEFAULTS = {
 
 VIDEO_FIELDS = ("url", "video_id", "title", "seconds", "aspect", "prompt", "account_id",
                 "account_label", "state", "job_id", "step", "progress", "error",
-                "file", "thumb", "auto_retries", "pinned")
+                "file", "thumb", "auto_retries", "pinned", "started_at")
 
 
 def run(sql, args=(), fetch=False):
@@ -95,6 +95,7 @@ def init_db():
         thumb TEXT NOT NULL DEFAULT '',
         auto_retries INTEGER NOT NULL DEFAULT 0,
         pinned INTEGER NOT NULL DEFAULT 0,
+        started_at INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL)""")
     run("""CREATE TABLE IF NOT EXISTS agent_messages (
