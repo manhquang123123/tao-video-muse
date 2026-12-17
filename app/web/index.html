@@ -384,10 +384,17 @@ $("mk-add").onclick = async () => {
 
 // Trạng thái Muse thật cho từng video đang làm (thay cho thanh % thô): kết nối + đang tạo video + % Muse báo.
 let _live = null;
+// Trạng thái Muse thật (nguyên văn): nếu có tab đang bận thì ưu tiên chữ đó, không thì "Connected".
+function museText() {
+  const list = (_live && _live.muse_status) || [];
+  return list.find(t => !/^connected$/i.test(t)) || list[0] || "";
+}
 function museLine(v) {
   if (!_live) return "";
   if (_live.state === "disconnected" || _live.state === "starting")
     return `<div class="err">${_live.state === "starting" ? "🟡 Muse: đang khởi động…" : "🔴 Muse: Disconnected"}</div>`;
+  const real = museText();
+  if (real) return `<div><span class="badge ${/^connected$/i.test(real) ? "ok" : "wait"}">${/^connected$/i.test(real) ? "⚡ " : "🛠 "}${esc(real)}</span></div>`;
   const g = _live.generating.find(x => x.account_id && x.account_id === v.account_id)
     || (_live.generating.length === 1 && !v.account_id ? _live.generating[0] : null);
   if (g) return `<div><span class="badge wait">🎬 Generating video… ${g.progress}%</span></div>`;   // chỉ hiện đúng 1 trạng thái hiện tại
@@ -674,6 +681,9 @@ async function pollMuse() {
     } else if (l.state === "idle") text = `🟢 Muse đã kết nối · ${l.accounts} acc · đang rảnh`;
     else if (l.state === "starting") text = "🟡 Muse đang khởi động…";
     else text = "🔴 Muse chưa kết nối";
+    const real = museText();   // chữ Muse tự ghi trên trang: Connected / is working / ...
+    if (real && l.state !== "disconnected" && l.state !== "starting")
+      text = `${/^connected$/i.test(real) ? "🟢" : "🛠"} Muse: ${real} · ${l.accounts} acc` + (l.generating.length ? ` · ${l.generating.length} video đang tạo` : "");
     pill.textContent = text; pill.className = cls;
     pill.title = l.generating.map(g => `${g.account || "acc ?"}: ${g.status} ${g.progress}% (${Math.floor(g.elapsed / 60)} phút)`).join("\n") || "Bấm để mở tab Tài khoản Muse";
   } catch (e) { pill.textContent = "🔴 Muse: không hỏi được"; pill.className = "pill"; }

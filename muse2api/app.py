@@ -2612,6 +2612,36 @@ def extension_files():
 
 
 # ------------------------- 管理：任务 / 媒体 -------------------------
+@app.get("/admin/muse-status")
+def muse_status(_=Depends(auth)):
+    """Chữ trạng thái Muse hiện ngay cạnh tên "Muse" trên trang (Connected, is working, Preparing video project...).
+    Chỉ đọc đúng ô trạng thái, không đọc nội dung chat."""
+    import requests
+    import websocket
+    pages: list[dict] = []
+    try:
+        targets = requests.get(f"http://127.0.0.1:{CFG.cdp_port}/json", timeout=3).json()
+    except Exception:
+        return {"pages": [], "browser": False}
+    js = ("(function(){var e=document.querySelector('[class*=\"text-body-status\"]');"
+          "return e?(e.innerText||'').trim().slice(0,120):'';})()")
+    for t in targets:
+        if t.get("type") != "page" or "muse.ai" not in (t.get("url") or ""):
+            continue
+        try:
+            ws = websocket.create_connection(f"ws://127.0.0.1:{CFG.cdp_port}/devtools/page/{t['id']}", timeout=3)
+            try:
+                ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate",
+                                    "params": {"expression": js, "returnByValue": True}}))
+                value = json.loads(ws.recv()).get("result", {}).get("result", {}).get("value", "")
+            finally:
+                ws.close()
+        except Exception:
+            continue
+        pages.append({"status": str(value or "")})
+    return {"pages": pages, "browser": True}
+
+
 @app.get("/admin/tasks")
 def admin_tasks(limit: int = 50, _=Depends(auth)):
     return {"tasks": store.list_tasks(limit)}

@@ -135,6 +135,15 @@ def live_status():
                                       "elapsed": int(now - (t.get("started_at") or t.get("created_at") or now)),
                                       "account": labels.get(t.get("account"), ""), "account_id": t.get("account") or ""})
     out["state"] = "generating" if out["generating"] else "idle"
+    # Chữ trạng thái Muse tự hiện trên trang ("Connected", "is working", "Preparing video project"...).
+    # Bản muse2api cũ chưa có đường này thì bỏ qua, giao diện dùng cách hiển thị dự phòng.
+    out["muse_status"] = []
+    try:
+        resp = _api("GET", "/admin/muse-status", timeout=8)
+        if resp.status_code == 200:
+            out["muse_status"] = [p["status"] for p in resp.json().get("pages", []) if p.get("status")]
+    except (requests.RequestException, ValueError):
+        pass
     return out
 
 

@@ -51,9 +51,7 @@ def profile_root(base):
     if not new or sys.platform.startswith("linux"):
         return home
     new = os.path.join(new, "profiles")
-    # Chưa chuyển được thì vẫn dùng chỗ cũ, lần mở tool sau chuyển tiếp.
-    if os.path.isdir(home) and not os.path.exists(new):
-        return home
+    # Tool Tạo video Muse luôn dùng profile riêng trong data/ (không dùng chung với các tool khác).
     return new
 
 
