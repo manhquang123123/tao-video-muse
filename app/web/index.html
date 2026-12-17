@@ -87,6 +87,8 @@
   #lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 170px)); gap: 12px; justify-content: start; }
   .vcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
   .vcard video { width: 100%; background: #000; display: block; object-fit: cover; }  /* không dùng poster ngang của YouTube: video dọc phải hiện dọc ngay từ đầu */
+  .vcard .vbtns { gap: 4px; flex-wrap: wrap; }
+  .vcard .vbtns button { padding: 4px 7px; font-size: 12px; white-space: nowrap; }
   .vcard .meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
   .vcard .ttl { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .thumb { width: 100px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--soft); display: block; }
@@ -457,9 +459,9 @@ async function loadLibrary() {
       <video controls preload="metadata" style="aspect-ratio:${esc(String(v.aspect || "9:16").replace(":", " / "))}" src="/media/${esc(v.file)}#t=0.1"></video>
       <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
         <div class="muted">${v.seconds}s · ${esc(v.aspect)} · ${fmtTs(v.updated_at)}${v.account_label ? " · " + esc(v.account_label) : ""}</div>
-        <div class="row"><a href="/media/${esc(v.file)}?download=1"><button>⬇ Tải về</button></a>
-          <button data-reveal="${v.id}">📂 Hiện trong thư mục</button>
-          <button data-redo="${v.id}">↻ Làm lại</button><button class="danger" data-del="${v.id}">Xoá</button></div></div></div>`).join("")
+        <div class="row vbtns"><a href="/media/${esc(v.file)}?download=1"><button title="Tải video về">⬇ Tải</button></a>
+          <button data-reveal="${v.id}" title="Hiện file trong thư mục (Explorer)">📂 Folder</button>
+          <button data-redo="${v.id}" title="Làm lại video này">↻ Lại</button><button class="danger" data-del="${v.id}" title="Xoá video">Xoá</button></div></div></div>`).join("")
     : `<div class="card muted">Chưa có video nào xong.</div>`;
   $("lib-grid").querySelectorAll("[data-reveal]").forEach(b => b.onclick = async () => {
     try { await api("POST", `/videos/${b.dataset.reveal}/reveal`, {}); } catch (e) { toast(e.message, true); } });
