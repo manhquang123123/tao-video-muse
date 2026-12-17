@@ -86,7 +86,7 @@
   .msg.user { background: var(--head); color: #fff; align-self: flex-end; }
   #lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .vcard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-  .vcard video { width: 100%; background: #000; max-height: 420px; display: block; }
+  .vcard video { width: 100%; background: #000; max-height: 420px; display: block; object-fit: contain; }  /* không dùng poster ngang của YouTube: video dọc phải hiện dọc ngay từ đầu */
   .vcard .meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
   .vcard .ttl { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .thumb { width: 100px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--soft); display: block; }
@@ -454,7 +454,7 @@ async function loadLibrary() {
   if (sig === loadLibrary.sig && $("lib-grid").children.length) return;
   loadLibrary.sig = sig;
   $("lib-grid").innerHTML = done.length ? done.map(v => `<div class="vcard">
-      <video controls preload="metadata" ${v.thumb ? `poster="/thumb/${esc(v.thumb)}"` : ""} src="/media/${esc(v.file)}"></video>
+      <video controls preload="metadata" style="aspect-ratio:${esc(String(v.aspect || "9:16").replace(":", " / "))}" src="/media/${esc(v.file)}#t=0.1"></video>
       <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
         <div class="muted">${v.seconds}s · ${esc(v.aspect)} · ${fmtTs(v.updated_at)}${v.account_label ? " · " + esc(v.account_label) : ""}</div>
         <div class="row"><a href="/media/${esc(v.file)}?download=1"><button>⬇ Tải về</button></a>
