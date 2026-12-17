@@ -216,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
         routes = (
             (r"/videos/clear-done", self._videos_clear),
             (r"/videos/open-folder", self._open_folder),
-            (r"/videos(?:/(\d+)(?:/(retry))?)?", self._videos),
+            (r"/videos(?:/(\d+)(?:/(retry|reveal))?)?", self._videos),
             (r"/accounts(?:/([\w\-]{1,80})/(unmark))?", self._accounts),
             (r"/rotation", self._rotation),
             (r"/muse2api(?:/(start|addmuse|museretry))?", self._muse2api),
@@ -262,6 +262,21 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError("video đang làm, chưa làm lại được")
             videos.remake(item)
             return self._ok()
+        if action == "reveal" and method == "POST":
+            path = os.path.join(videos.VIDEO_DIR, os.path.basename(item["file"] or ""))
+            if not item["file"] or not os.path.isfile(path):
+                raise ApiError("video chưa có file trong thư viện")
+            import subprocess
+            try:
+                if os.name == "nt":
+                    subprocess.Popen(["explorer", f"/select,{path}"])      # mở thư mục và chọn sẵn file
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", "-R", path])
+                else:
+                    subprocess.Popen(["xdg-open", videos.VIDEO_DIR])
+            except OSError as e:
+                raise ApiError(f"không mở được thư mục: {e}")
+            return self._ok(path=path)
         if action is None and method == "DELETE":
             videos.delete(item)
             return self._ok()

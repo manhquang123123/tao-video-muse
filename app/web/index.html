@@ -416,8 +416,11 @@ async function loadLibrary() {
       <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
         <div class="muted">${v.seconds}s · ${esc(v.aspect)} · ${fmtTs(v.updated_at)}${v.account_label ? " · " + esc(v.account_label) : ""}</div>
         <div class="row"><a href="/media/${esc(v.file)}?download=1"><button>⬇ Tải về</button></a>
+          <button data-reveal="${v.id}">📂 Hiện trong thư mục</button>
           <button data-redo="${v.id}">↻ Làm lại</button><button class="danger" data-del="${v.id}">Xoá</button></div></div></div>`).join("")
     : `<div class="card muted">Chưa có video nào xong.</div>`;
+  $("lib-grid").querySelectorAll("[data-reveal]").forEach(b => b.onclick = async () => {
+    try { await api("POST", `/videos/${b.dataset.reveal}/reveal`, {}); } catch (e) { toast(e.message, true); } });
   $("lib-grid").querySelectorAll("[data-redo]").forEach(b => b.onclick = async () => {
     if (!confirm("Làm lại video này? Bản cũ sẽ bị xoá.")) return;
     try { await api("POST", `/videos/${b.dataset.redo}/retry`); toast("Đã đưa vào hàng đợi."); loadLibrary(); } catch (e) { toast(e.message, true); } });
