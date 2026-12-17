@@ -20,7 +20,7 @@ DEFAULTS = {
     "default_seconds": "10",        # thời lượng video (giây)
     "default_aspect": "9:16",       # 9:16 | 16:9
     "default_prompt": "",           # yêu cầu thêm gửi Muse cho mọi video
-    "max_chars": "20000",           # lấy tối đa chừng này ký tự transcript (gần như trọn bài)
+    "max_chars": "3000",            # chỉ lấy chừng này ký tự ĐẦU của transcript (đỡ tốn token)
     "use_thumb": "1",               # dùng thumbnail YouTube làm ảnh tham chiếu
     "yt_proxy": "",                 # proxy lấy transcript (trống = chạy thẳng)
     "rotation": "",                 # id tài khoản Muse luân phiên, cách nhau dấu phẩy (trống = Muse tự chọn)
