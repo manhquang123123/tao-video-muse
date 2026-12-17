@@ -128,8 +128,9 @@
         <div><label>Thời lượng</label><select id="mk-seconds"></select></div>
         <div><label>Tỉ lệ</label><select id="mk-aspect"><option value="9:16">9:16 (dọc)</option><option value="16:9">16:9 (ngang)</option></select></div>
         <div id="mk-account-wrap" hidden><label>Tài khoản Muse</label><select id="mk-account"></select></div>
-        <div><label>Yêu cầu thêm cho Muse (tuỳ chọn, để trống dùng mặc định ở Cài đặt)</label><input id="mk-prompt" placeholder="vd: phong cách hoạt hình, ánh sáng ấm"></div>
       </div>
+      <label>Prompt / yêu cầu cho Muse <span id="mk-prompt-note" class="muted"></span></label>
+      <textarea id="mk-prompt" rows="4" placeholder="Viết yêu cầu gửi kèm cho Muse ở mọi video: phong cách, nhân vật, giọng điệu, điều cấm... Tự lưu, lần sau mở tool vẫn còn."></textarea>
       <div class="row"><button class="primary" id="mk-add">+ Thêm vào hàng đợi</button><span id="mk-note" class="muted"></span></div>
     </div>
 
@@ -250,8 +251,6 @@
         <div><label>Proxy lấy transcript YouTube (tuỳ chọn)</label><input id="s-proxy" placeholder="host:port:user:pass"></div>
       </div>
       <label class="inline"><input type="checkbox" id="s-thumb"> Dùng thumbnail YouTube làm ảnh tham chiếu</label>
-      <label style="margin-top:10px">Yêu cầu thêm gửi Muse cho mọi video</label>
-      <textarea id="s-prompt" rows="3" placeholder="vd: Phong cách điện ảnh, không chữ chèn, nhân vật hư cấu"></textarea>
       <div class="row" style="margin-top:10px"><button class="primary" id="s-save">Lưu cài đặt</button></div>
     </div>
   </section>
@@ -324,6 +323,7 @@ async function loadMake() {
     sel.value = keep || st.settings.default_seconds;
   }
   if (!$("mk-aspect").dataset.set) { $("mk-aspect").value = st.settings.default_aspect; $("mk-aspect").dataset.set = "1"; }
+  if (!$("mk-prompt").dataset.set) { $("mk-prompt").value = st.settings.default_prompt || ""; $("mk-prompt").dataset.set = "1"; }
   _nextId = ac.next_id; _accounts = ac.accounts; _rotation = ac.rotation.filter(id => _accounts.some(a => a.id === id));
   const sel = $("mk-account"), keep = sel.value;
   sel.innerHTML = `<option value="">Tự luân phiên (khuyên dùng)</option>` +
@@ -347,6 +347,19 @@ $("rot-all").onclick = async () => {
   try { await api("PUT", "/rotation", { ids: [] }); await loadMake(); toast("Đã dùng tất cả acc."); } catch (e) { toast(e.message, true); }
 };
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showView(b.dataset.go));
+// Prompt, thời lượng, tỉ lệ tự lưu: tắt mở tool vẫn còn.
+let _saveTimer = 0;
+function autosaveMake() {
+  clearTimeout(_saveTimer);
+  $("mk-prompt-note").textContent = "· đang lưu…";
+  _saveTimer = setTimeout(async () => {
+    try {
+      await api("PUT", "/settings", { default_prompt: $("mk-prompt").value, default_seconds: $("mk-seconds").value, default_aspect: $("mk-aspect").value });
+      $("mk-prompt-note").textContent = "· ✓ đã lưu";
+    } catch (e) { $("mk-prompt-note").textContent = "· ❌ " + e.message; }
+  }, 600);
+}
+["mk-prompt", "mk-seconds", "mk-aspect"].forEach(id => $(id).addEventListener(id === "mk-prompt" ? "input" : "change", autosaveMake));
 $("mk-add").onclick = async () => {
   try {
     const d = await api("POST", "/videos", { links: $("mk-links").value, seconds: +$("mk-seconds").value,
@@ -568,12 +581,12 @@ async function loadSettings() {
   const s = (await api("GET", "/settings")).settings;
   $("s-seconds").value = s.default_seconds; $("s-aspect").value = s.default_aspect;
   $("s-chars").value = s.max_chars; $("s-parallel").value = s.auto_parallel; $("s-retries").value = s.auto_retries;
-  $("s-proxy").value = s.yt_proxy; $("s-thumb").checked = s.use_thumb === "1"; $("s-prompt").value = s.default_prompt;
+  $("s-proxy").value = s.yt_proxy; $("s-thumb").checked = s.use_thumb === "1"; 
 }
 $("s-save").onclick = async () => {
   try { await api("PUT", "/settings", { default_seconds: $("s-seconds").value, default_aspect: $("s-aspect").value,
       max_chars: $("s-chars").value, auto_parallel: $("s-parallel").value, auto_retries: $("s-retries").value,
-      yt_proxy: $("s-proxy").value, use_thumb: $("s-thumb").checked ? "1" : "0", default_prompt: $("s-prompt").value });
+      yt_proxy: $("s-proxy").value, use_thumb: $("s-thumb").checked ? "1" : "0" });
     toast("Đã lưu cài đặt."); } catch (e) { toast(e.message, true); }
 };
 function applyTheme() {
