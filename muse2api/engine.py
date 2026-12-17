@@ -1281,6 +1281,7 @@ class MuseEngine:
         last_activity = t_start
         progress_sent = 0
         resent = False
+        last_viewer_try = 0.0
         while time.time() < deadline:
             if stop_event is not None and stop_event.is_set():
                 raise MuseGenerationError("Phía gọi đã ngắt kết nối, dừng việc tạo")
@@ -1310,6 +1311,15 @@ class MuseEngine:
                     matching_atts.append(a)
 
             att = matching_atts[-1] if matching_atts else None
+            if not att and expect == "video" and time.time() - last_viewer_try > 10:
+                cover = next((a for a in reversed(atts)
+                              if "video" in (a.get("tid") or "").lower() and a.get("src")
+                              and a.get("src") not in baseline_sources), None)
+                if cover:
+                    last_viewer_try = time.time()
+                    att = self._open_video_viewer(cover["src"])
+                    if att:
+                        return att
             if att:
                 src = att.get("src") or ""
                 v_src = att.get("vSrc") or ""
@@ -1764,6 +1774,40 @@ class MuseEngine:
             log.warning("Trình xem không có ảnh lớn hơn %sx%s, tạm trả bản nhỏ", w, h)
         return best
 
+    _VIEWER_VIDEO_JS = r"""(function(){
+      var best=null;
+      document.querySelectorAll('[role=dialog] video,[aria-modal=true] video').forEach(function(v){
+        var s=v.currentSrc||v.src||'';
+        if(s&&v.videoWidth>0) best={src:s,w:v.videoWidth,h:v.videoHeight,d:v.duration};
+      });
+      return JSON.stringify(best);
+    })()"""
+
+    def _open_video_viewer(self, cover_src: str, timeout: float = 15.0) -> dict | None:
+        """Muse (từ 2026-12) chỉ vẽ ảnh bìa video trong khung chat; video thật chỉ có khi bấm mở trình xem.
+        Bấm vào bìa, đợi <video> thật hiện trong hộp thoại, trả {tid, hasVideo, src, vSrc, w, h} hoặc None."""
+        try:
+            opened = self.page.js(self._OPEN_VIEWER_JS % json.dumps(cover_src))
+        except Exception as exc:  # noqa: BLE001
+            opened = "error: %s" % type(exc).__name__
+        if opened != "clicked":
+            log.warning("Video đã tạo xong nhưng không bấm mở được trình xem (%s)", opened)
+            return None
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            time.sleep(0.5)
+            try:
+                raw = self.page.js(self._VIEWER_VIDEO_JS)
+                cur = json.loads(raw) if raw else None
+            except Exception:  # noqa: BLE001
+                cur = None
+            if cur and cur.get("w") and cur.get("h"):
+                log.info("Mở trình xem video: %sx%s, %.1fs", cur["w"], cur["h"], float(cur.get("d") or 0))
+                return {"tid": "viewer-video", "hasVideo": True, "hasImg": False, "src": cur["src"],
+                        "vSrc": cur["src"], "iSrc": "", "w": cur["w"], "h": cur["h"]}
+        self._close_viewer()
+        return None
+
     def _close_viewer(self):
         try:
             self.page.js(self._CLOSE_VIEWER_JS)
@@ -2089,6 +2133,8 @@ class MuseEngine:
                     data, mime, url = self.extract_bytes(selected_src, expect=expect)
             except Exception:  # noqa: BLE001
                 self._debug_dump("extract-fail")
+            if expect == "video" and att.get("tid") == "viewer-video":
+                self._close_viewer()
 
             if data and hashlib.sha256(data).hexdigest() in upload_hashes:
                 log.warning("Tệp tìm thấy là tư liệu tham chiếu vừa tải lên, bỏ qua và chờ tiếp: %s", selected_src[:80])
