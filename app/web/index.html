@@ -127,7 +127,7 @@
       <div class="grid" style="margin-top:10px">
         <div><label>Thời lượng</label><select id="mk-seconds"></select></div>
         <div><label>Tỉ lệ</label><select id="mk-aspect"><option value="9:16">9:16 (dọc)</option><option value="16:9">16:9 (ngang)</option></select></div>
-        <div><label>Tài khoản Muse</label><select id="mk-account"></select></div>
+        <div id="mk-account-wrap" hidden><label>Tài khoản Muse</label><select id="mk-account"></select></div>
         <div><label>Yêu cầu thêm cho Muse (tuỳ chọn, để trống dùng mặc định ở Cài đặt)</label><input id="mk-prompt" placeholder="vd: phong cách hoạt hình, ánh sáng ấm"></div>
       </div>
       <div class="row"><button class="primary" id="mk-add">+ Thêm vào hàng đợi</button><span id="mk-note" class="muted"></span></div>
@@ -330,6 +330,7 @@ async function loadMake() {
   sel.innerHTML = `<option value="">Luân phiên / Muse tự chọn</option>` +
     _accounts.filter(a => a.enabled).map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join("");
   sel.value = _accounts.some(a => a.id === keep) ? keep : "";
+  $("mk-account-wrap").hidden = !_accounts.some(a => a.enabled);   // chưa có acc nào thì không cần ô chọn
   renderRotation(ac.error);
 }
 function renderRotation(err) {
