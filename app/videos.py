@@ -120,18 +120,24 @@ def next_account_id():
     except (ValueError, requests.RequestException):
         return ""
     blocked = blocked_ids()
-    rot = [i for i in rotation_ids() if i in accounts and i not in blocked]
-    if not rot:
+    allrot = effective_rotation(accounts)
+    if not allrot:
         return ""
-    allrot = [i for i in rotation_ids() if i in accounts]
     try:
         pos = int(db.get_all_settings()["rotation_next"]) % len(allrot)
-    except (ValueError, ZeroDivisionError):
+    except ValueError:
         pos = 0
     for k in range(len(allrot)):
-        if allrot[(pos + k) % len(allrot)] in rot:
+        if allrot[(pos + k) % len(allrot)] not in blocked:
             return allrot[(pos + k) % len(allrot)]
     return ""
+
+
+def effective_rotation(accounts):
+    """Vòng luân phiên thật: danh sách do Gemini/người dùng đặt (nếu có), không thì MỌI tài khoản đang bật.
+    accounts: {id: account} các tài khoản dùng được (bật, không lỗi)."""
+    chosen = [i for i in rotation_ids() if i in accounts]
+    return chosen if chosen else list(accounts)
 
 
 def rotation_ids():
@@ -290,6 +296,14 @@ def _finish(item, job):
 MAX_AUTO_RETRIES_CAP = 5
 
 
+def videos_rotation_size():
+    try:
+        accounts = {a["id"]: a for a in muse_accounts() if a["enabled"] and a["ok"] is not False}
+    except (ValueError, requests.RequestException):
+        accounts = {}
+    return effective_rotation(accounts)
+
+
 def _fail(item, err_text, mark=True):
     """Lỗi: đánh dấu tài khoản đã làm (nếu có), rồi tự gửi lại bằng tài khoản khác vài lần trước khi báo lỗi."""
     try:
@@ -305,7 +319,7 @@ def _fail(item, err_text, mark=True):
         db.add_log("warn", f"Tài khoản {label} bị đánh dấu "
                    + ("HẾT LƯỢT (nghỉ 7 ngày)" if quota else "LỖI (nghỉ 30 phút)") + f": {err_text[:200]}")
         if not item["pinned"]:
-            limit = max(limit, len(rotation_ids()))     # đủ lượt thử hết các tài khoản trong vòng
+            limit = max(limit, len(videos_rotation_size()))     # đủ lượt thử hết các tài khoản trong vòng
     tries = item["auto_retries"] or 0
     _drop_job(item["job_id"])
     if tries < limit:
@@ -351,7 +365,7 @@ def _assign(waiting, making):
     except (ValueError, requests.RequestException):
         accounts = {}
     blocked = blocked_ids()
-    rotation = [(i, accounts[i]["label"]) for i in rotation_ids() if i in accounts]
+    rotation = [(i, accounts[i]["label"]) for i in effective_rotation(accounts)]
     busy = {i["account_id"] for i in making if i["account_id"]}
     auto_running = len([i for i in making if not i["account_id"]])
     try:

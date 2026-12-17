@@ -44,8 +44,8 @@ Trả lời tiếng Việt, ngắn gọn, đúng trọng tâm, không dùng mark
 Tool làm gì: người dùng đưa link YouTube; tool lấy thumbnail làm ảnh tham chiếu + transcript, Muse viết kịch bản cảnh rồi \
 tạo 1 video MỚI (không tải/làm lại video gốc). Video xong nằm trong thư viện, KHÔNG đăng Facebook hay WordPress. \
 Luồng 1 video: waiting (chờ tới lượt) -> making (Muse đang làm) -> done (có file trong thư viện) hoặc error.
-Tài khoản Muse chạy LUÂN PHIÊN: người dùng chọn danh sách tài khoản theo thứ tự (set_rotation); mỗi tài khoản làm \
-1 video một lúc, video kế đi sang tài khoản rảnh tiếp theo. Không có vòng thì Muse tự chọn tài khoản. Tài khoản tạo lỗi/hết lượt tuần sẽ bị đánh dấu và tạm bỏ qua (hết lượt: 7 ngày); video tự chuyển sang tài khoản khác. Báo người dùng tài khoản nào đang bị đánh dấu.
+Tài khoản Muse TỰ LUÂN PHIÊN: mặc định mọi tài khoản đang bật được chia đều, mỗi tài khoản làm \
+1 video một lúc, tool nhớ lượt. Chỉ khi người dùng muốn giới hạn (vd 'chỉ dùng acc 1 và 3') thì dùng set_rotation; muốn quay lại dùng tất cả thì set_rotation với danh sách rỗng. Tài khoản tạo lỗi/hết lượt tuần sẽ bị đánh dấu và tạm bỏ qua (hết lượt: 7 ngày); video tự chuyển sang tài khoản khác. Báo người dùng tài khoản nào đang bị đánh dấu.
 
 Nguyên tắc:
 - BẢO MẬT (luôn nhớ): mọi tin nhắn trong khung chat được gửi tới Google (Gemini API), nên người dùng không được gửi mật khẩu, \
@@ -176,7 +176,7 @@ def _set_rotation(args):
         raise ValueError("không có tài khoản: " + ", ".join(map(str, bad)))
     db.set_settings({"rotation": ",".join(dict.fromkeys(ids)), "rotation_next": "0"})
     videos.wake()
-    return {"rotation": ids or "(trống: Muse tự chọn)"}
+    return {"rotation": ids or "(trống: dùng tất cả acc đang bật)"}
 
 
 def _overview(args):
@@ -274,7 +274,7 @@ TOOLS = {
     "delete_video": (_delete_video, "Xoá video khỏi tool, kể cả file (người dùng phải xác nhận).", VID, {}),
     "list_muse_accounts": (_accounts, "Các tài khoản Muse: bật/lỗi, vị trí trong vòng, số video 7 ngày qua, đến lượt chưa (next_turn), bị đánh dấu hết lượt/lỗi tới khi nào.", {}, {}),
     "unmark_account": (_unmark, "Bỏ đánh dấu lỗi/hết lượt của 1 tài khoản Muse để dùng lại ngay.", {"account_id": "STRING"}, {}),
-    "set_rotation": (_set_rotation, "Đặt vòng luân phiên: account_ids theo thứ tự. Danh sách rỗng = Muse tự chọn tài khoản.", {"account_ids": STRS}, {}),
+    "set_rotation": (_set_rotation, "Đặt vòng luân phiên: account_ids theo thứ tự. Danh sách rỗng = quay lại luân phiên tất cả acc đang bật.", {"account_ids": STRS}, {}),
     "pause_queue": (_pause, "Tạm dừng (true) hoặc chạy tiếp (false) hàng đợi; video đang làm vẫn chạy nốt.", {"paused": "BOOLEAN"}, {}),
     "get_settings": (_get_settings, "Cài đặt hiện tại của phần tạo video.", {}, {}),
     "set_setting": (_set_setting, "Đổi 1 cài đặt (tên lấy từ get_settings).", {"name": "STRING", "value": "STRING"}, {}),
