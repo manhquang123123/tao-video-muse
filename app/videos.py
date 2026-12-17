@@ -79,9 +79,11 @@ def muse_accounts():
         raise ValueError(muse2api_link._error_text(resp))
     out = []
     for a in resp.json().get("accounts", []):
-        label = a.get("label") or a["id"]
-        out.append({"id": a["id"],
-                    "label": re.sub(r"(?<=^..)[^@]*(?=@)", "***", str(label)),
+        label = str(a.get("label") or a["id"])
+        n = len(out) + 1
+        out.append({"id": a["id"], "n": n,
+                    "label": f"#{n} {label}",         # đầy đủ để phân biệt các acc (chỉ hiện trên máy bạn)
+                    "label_masked": f"#{n} " + re.sub(r"(?<=^..)[^@]*(?=@)", "***", label),   # gửi cho Gemini
                     "enabled": bool(a.get("enabled", True)),
                     "ok": a.get("ok"), "note": (a.get("note") or "")[:200]})
     return out

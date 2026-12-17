@@ -14,6 +14,7 @@ Tệp:  GET /media/<file>.mp4 (xem/tải video, hỗ trợ tua)    GET /thumb/<i
 import json
 import os
 import re
+import sys
 import threading
 import webbrowser
 import urllib.parse
@@ -214,6 +215,7 @@ class Handler(BaseHTTPRequestHandler):
     def _api(self, method, path, query, data):
         routes = (
             (r"/videos/clear-done", self._videos_clear),
+            (r"/videos/open-folder", self._open_folder),
             (r"/videos(?:/(\d+)(?:/(retry))?)?", self._videos),
             (r"/accounts(?:/([\w\-]{1,80})/(unmark))?", self._accounts),
             (r"/rotation", self._rotation),
@@ -241,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._ok(videos=[public(i) for i in items],
                                 counts={s: sum(1 for i in items if i["state"] == s)
                                         for s in ("waiting", "making", "done", "error")},
-                                paused=db.get_all_settings()["paused"] == "1")
+                                paused=db.get_all_settings()["paused"] == "1", folder=videos.VIDEO_DIR)
             if method == "POST":
                 try:
                     added, bad = videos.add(data.get("links"), data.get("seconds") or 10,
@@ -264,6 +266,21 @@ class Handler(BaseHTTPRequestHandler):
             videos.delete(item)
             return self._ok()
         raise ApiError("method không hỗ trợ", status=405)
+
+    def _open_folder(self, method, query, data):
+        """Mở thư mục chứa video bằng trình quản lý file của máy (chỉ chạy trên máy này)."""
+        if method != "POST":
+            raise ApiError("method không hỗ trợ", status=405)
+        os.makedirs(videos.VIDEO_DIR, exist_ok=True)
+        try:
+            if os.name == "nt":
+                os.startfile(videos.VIDEO_DIR)          # noqa: S606 - đường dẫn cố định của tool
+            else:
+                import subprocess
+                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", videos.VIDEO_DIR])
+        except OSError as e:
+            raise ApiError(f"không mở được thư mục: {e}")
+        return self._ok(path=videos.VIDEO_DIR)
 
     def _videos_clear(self, method, query, data):
         if method != "POST":

@@ -153,7 +153,7 @@ def _accounts(args):
     out = []
     for a in videos.account_state():
         m = a["mark"] if a["mark"] and a["mark"]["active"] else None
-        out.append({"account_id": a["id"], "label": a["label"], "enabled": a["enabled"], "ok": a["ok"],
+        out.append({"account_id": a["id"], "label": a["label_masked"], "enabled": a["enabled"], "ok": a["ok"],
                     "note": a["note"], "rotation_position": rot.index(a["id"]) + 1 if a["id"] in rot else None,
                     "videos_last_7_days": a["uses_7d"], "next_turn": a["id"] == nxt,
                     "marked": ({"kind": m["kind"], "reason": m["note"],

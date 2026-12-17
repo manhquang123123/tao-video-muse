@@ -152,8 +152,8 @@
   <!-- ======================== Thư viện ======================== -->
   <section id="view-library" hidden>
     <div class="card row" style="justify-content:space-between">
-      <span id="lib-count" class="muted"></span>
-      <button id="lib-clear" class="danger">Dọn thư viện</button>
+      <span><span id="lib-count" class="muted"></span> <span class="muted">· lưu tại</span> <code id="lib-path" class="mono"></code></span>
+      <span class="row"><button id="lib-open">📂 Mở thư mục video</button><button id="lib-clear" class="danger">Dọn thư viện</button></span>
     </div>
     <div id="lib-grid"></div>
   </section>
@@ -383,7 +383,7 @@ async function loadQueue() {
     const [label, cls] = STATE[v.state] || [v.state, ""];
     return `<tr><td>${v.thumb ? `<img class="thumb" src="/thumb/${esc(v.thumb)}">` : '<div class="thumb"></div>'}</td>
       <td><div class="ttl">${esc(v.title || v.url)}</div><div class="muted">#${v.id} · ${v.seconds}s · ${esc(v.aspect)} · <a href="${esc(v.url)}" target="_blank" rel="noopener">link</a></div></td>
-      <td class="muted">${esc(v.account_label || (v.pinned ? "đã chọn" : "tự động"))}</td>
+      <td>${v.account_label ? esc(v.account_label) : `<span class="muted">${v.state === "waiting" ? "chờ xếp acc" : "Muse tự chọn"}</span>`}</td>
       <td><span class="badge ${cls}">${label}</span>${v.state === "making" ? `<div class="bar"><i style="width:${v.progress}%"></i></div>` : ""}
         <div class="${v.state === "error" ? "err" : "muted"}">${esc(v.state === "error" ? v.error : v.step)}</div></td>
       <td>${v.state === "making" ? "" : `<button data-retry="${v.id}">↻ Làm lại</button> `}<button class="danger" data-del="${v.id}">Xoá</button></td></tr>`;
@@ -410,6 +410,7 @@ async function loadLibrary() {
   const d = await api("GET", "/videos");
   const done = d.videos.filter(v => v.state === "done" && v.file);
   $("lib-count").textContent = `${done.length} video`;
+  $("lib-path").textContent = d.folder;
   $("lib-grid").innerHTML = done.length ? done.map(v => `<div class="vcard">
       <video controls preload="metadata" ${v.thumb ? `poster="/thumb/${esc(v.thumb)}"` : ""} src="/media/${esc(v.file)}"></video>
       <div class="meta"><div class="ttl">${esc(v.title || v.url)}</div>
@@ -424,6 +425,7 @@ async function loadLibrary() {
     if (!confirm("Xoá video này (cả file)?")) return;
     try { await api("DELETE", `/videos/${b.dataset.del}`); loadLibrary(); } catch (e) { toast(e.message, true); } });
 }
+$("lib-open").onclick = async () => { try { await api("POST", "/videos/open-folder", {}); } catch (e) { toast(e.message, true); } };
 $("lib-clear").onclick = async () => {
   if (!confirm("Xoá TẤT CẢ video đã xong (cả file)? Không khôi phục được.")) return;
   try { const d = await api("POST", "/videos/clear-done", { only: "done" }); toast(`Đã xoá ${d.removed} video.`); loadLibrary(); } catch (e) { toast(e.message, true); }
